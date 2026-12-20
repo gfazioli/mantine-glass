@@ -1,3 +1,9 @@
+// The bend profile, from 0 at the inner edge of the bezel to its full value at the rim (t = 1).
+const profile = (t: number) => 0.75 * (1 - Math.sqrt(1 - 0.985 * t * t)) + 0.25 * t * t;
+
+/** The share of feDisplacementMap's `scale` that the rim of the map moves a pixel by. */
+export const RIM_SHIFT = profile(1) / 2;
+
 // The red and green channels encode the inward normal of a rounded rectangle.
 // Work in CSS pixels even when the texture is downsampled for a large surface.
 export function drawDisplacement(
@@ -27,7 +33,7 @@ export function drawDisplacement(
       let dy = 0;
       if (distance >= 0 && distance < edge) {
         const t = 1 - distance / edge;
-        const bend = 127.5 * (0.75 * (1 - Math.sqrt(1 - 0.985 * t * t)) + 0.25 * t * t);
+        const bend = 127.5 * profile(t);
         dx = Math.sign(x) * bend * (corner ? qx / length : Number(qx > qy));
         dy = Math.sign(y) * bend * (corner ? qy / length : Number(qy >= qx));
       }

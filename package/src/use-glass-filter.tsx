@@ -1,26 +1,28 @@
 import React, { useEffect, useId, useState } from 'react';
-import { displacementMap } from './displacement';
+import { displacementMap, RIM_SHIFT } from './displacement';
 
-export interface GlassOptics {
-  /** Width of the refracting edge in CSS pixels. @default 22 */
+export interface UseGlassFilterOptions {
+  /** Width in px of the band where the surface bends; at most a third of the short side. Without it, the element's `--glass-bezel`, else 22 */
   bezel?: number;
-  /** Strength of the inward displacement, from 0 to 1. @default 0.6 */
+  /** How far the bezel bends what is behind it, from 0 to 1. @default 0.6 */
   refraction?: number;
-  /** Separation of the red, green and blue samples, from 0 to 1. @default 0.15 */
+  /** Colour fringe in the bezel, from 0 to 1. @default 0.15 */
   dispersion?: number;
-}
-export interface UseGlassFilterOptions extends GlassOptics {
-  /** Override the radius in pixels, or pass the current CSS radius to remeasure on change. */
+  /** Corner radius in px; a string is read as a key that rebuilds the map when it changes, and the radius is then read from the element's CSS */
   radius?: number | string;
-  /** Skip measurement and texture generation. */
+  /** Skip measurement and texture generation. @default true */
   enabled?: boolean;
 }
+
 interface Texture {
   width: number;
   height: number;
   url: string;
   edge: number;
+  shift: number;
 }
+
+// One colour matrix per channel: red, green, blue.
 const channels = [
   '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0',
   '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0',
@@ -28,18 +30,10 @@ const channels = [
 ];
 const unit = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0);
 
-function Filter({
-  id,
-  texture,
-  scale,
-  dispersion,
-}: {
-  id: string;
-  texture: Texture;
-  scale: number;
-  dispersion: number;
-}) {
+function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dispersion: number }) {
   const { width, height, url } = texture;
+  // feDisplacementMap moves a pixel by scale × (channel − 0.5); the map's rim reaches RIM_SHIFT of that.
+  const scale = texture.shift / RIM_SHIFT;
   return (
     <svg
       width="0"
@@ -81,12 +75,13 @@ function Filter({
             <>
               {channels.map((matrix, i) => (
                 <React.Fragment key={matrix}>
+                  {/* Blue bends most, as in glass: red 1 − 0.8d, green 1 − 0.4d, blue 1. */}
                   <feDisplacementMap
                     in="SourceGraphic"
                     in2="map"
                     xChannelSelector="R"
                     yChannelSelector="G"
-                    scale={scale * (1 - (i * dispersion) / 2)}
+                    scale={scale * (1 - (2 - i) * 0.4 * dispersion)}
                     result={`offset${i}`}
                   />
                   <feColorMatrix
@@ -107,9 +102,13 @@ function Filter({
   );
 }
 
-/** Attach ref to the measured HTML element, render defs once and apply filter to the pixels to bend. */
+/**
+ * Builds the refraction filter for an element: attach `ref` to the element whose size the map
+ * follows, render `defs` once, and use `filter` (a `url(#id)`, or undefined until the map exists)
+ * in a `backdrop-filter` or `filter`.
+ */
 export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
-  bezel = 22,
+  bezel,
   refraction = 0.6,
   dispersion = 0.15,
   radius,
@@ -119,7 +118,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
   const [element, ref] = useState<T | null>(null);
   const [texture, setTexture] = useState<Texture | null>(null);
   const strength = unit(refraction);
-  const active = enabled && strength > 0 && bezel > 0 && Number.isFinite(bezel);
+  const active = enabled && strength > 0 && (bezel === undefined || bezel > 0);
   useEffect(() => {
     if (!element || !active) {
       setTexture(null);
@@ -129,17 +128,22 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
     function measure(node: T) {
       const width = node.offsetWidth;
       const height = node.offsetHeight;
-      if (!width || !height) {
+      const style = getComputedStyle(node);
+      const band = bezel ?? (parseFloat(style.getPropertyValue('--glass-bezel')) || 22);
+      if (!width || !height || !(band > 0)) {
         setTexture(null);
         return;
       }
-      const limit = Math.min(width, height) / 2;
-      const css = getComputedStyle(node).borderTopLeftRadius;
+      const short = Math.min(width, height);
+      const css = style.borderTopLeftRadius;
       const value = parseFloat(css) || 0;
       const corner =
-        typeof radius === 'number' ? radius : css.endsWith('%') ? (value * limit) / 50 : value;
-      const r = Math.min(limit, Math.max(0, corner));
-      const edge = Math.min(limit, bezel);
+        typeof radius === 'number' ? radius : css.endsWith('%') ? (value * short) / 100 : value;
+      const r = Math.min(short / 2, Math.max(0, corner));
+      // A third of the short side at most, so the middle third stays flat on small controls.
+      const edge = Math.min(short / 3, band);
+      // The rim shows the backdrop 2.2 bezels further in, never past the centre.
+      const shift = Math.min(strength * 2.2 * edge, short / 2 - 1);
       try {
         const url = displacementMap(width, height, r, edge);
         setTexture((prev) =>
@@ -147,10 +151,11 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
           prev?.url === url &&
           prev.width === width &&
           prev.height === height &&
-          prev.edge === edge
+          prev.edge === edge &&
+          prev.shift === shift
             ? prev
-            : url
-              ? { width, height, edge, url }
+            : url && shift > 0
+              ? { width, height, edge, url, shift }
               : null
         );
       } catch {
@@ -168,25 +173,19 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
     measure(element);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     observer?.observe(element, { box: 'border-box' });
+    // A breakpoint can change the bezel or the radius without changing the box.
     window.addEventListener('resize', schedule);
     return () => {
       observer?.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', schedule);
     };
-  }, [element, active, bezel, radius]);
-  const ready = active && texture;
+  }, [element, active, bezel, radius, strength]);
+  const ready = active ? texture : null;
   return {
     id,
     ref,
     filter: ready ? `url(#${id})` : undefined,
-    defs: ready ? (
-      <Filter
-        id={id}
-        texture={ready}
-        scale={ready.edge * strength * 4.4}
-        dispersion={unit(dispersion)}
-      />
-    ) : null,
+    defs: ready ? <Filter id={id} texture={ready} dispersion={unit(dispersion)} /> : null,
   };
 }

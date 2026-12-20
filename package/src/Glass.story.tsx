@@ -1,29 +1,47 @@
 import React from 'react';
-import { Glass } from './index';
+import { Glass } from './Glass';
 
 export default { title: 'Glass' };
-const background =
-  'repeating-linear-gradient(55deg, #7048e8 0 18px, #15aabf 18px 36px, #fcc419 36px 54px)';
-export function Live() {
+
+const backdrop = {
+  display: 'grid',
+  placeItems: 'center',
+  minHeight: 320,
+  padding: 40,
+  background:
+    'repeating-linear-gradient(55deg, #4c1d95 0 24px, #845ef7 24px 48px, #15aabf 48px 72px)',
+};
+
+export function Usage() {
   return (
-    <div style={{ background, padding: 48 }}>
-      <Glass component="button" type="button" p="xl" radius={36} c="white">
-        Live backdrop
-      </Glass>
-      <Glass component="button" type="button" p="xl" radius={36} mode="frosted" c="white" ml="xl">
-        Frosted
+    <div style={backdrop}>
+      <Glass w={260} h={120} p="md" c="white" fw={700}>
+        Glass
       </Glass>
     </div>
   );
 }
+
+export function Frosted() {
+  return (
+    <div style={backdrop}>
+      <Glass w={260} h={120} mode="frosted" tint="blue" />
+    </div>
+  );
+}
+
 export function Lens() {
   return (
-    <Glass.Lens
-      w={320}
-      h={100}
-      radius={50}
-      dispersion={0.25}
-      backdrop={<span style={{ display: 'block', height: '100%', background }} />}
-    />
+    <div style={{ ...backdrop, position: 'relative' }}>
+      <Glass.Lens
+        w={160}
+        h={160}
+        radius={80}
+        zoom={1.5}
+        backdrop={<div style={{ ...backdrop, width: 400, height: 320 }} />}
+        offsetX={120}
+        offsetY={80}
+      />
+    </div>
   );
 }
