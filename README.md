@@ -21,7 +21,7 @@
 This component is created on top of the [Mantine](https://mantine.dev/) library.
 It requires **Mantine 9.x** and **React 19**.
 
-[Mantine Glass](https://gfazioli.github.io/mantine-glass/) is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe, while the middle stays flat so whatever sits on the glass reads; a rim of light follows the pointer. True refraction of the live page runs in Chromium-based browsers; Safari and Firefox get a designed frosted look, and `Glass.Lens` refracts a backdrop you own in every engine.
+[Mantine Glass](https://gfazioli.github.io/mantine-glass/) is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe, while the middle stays flat so whatever sits on the glass reads; a rim of light follows the pointer. True refraction of the live page runs in Chromium-based browsers; Safari, Firefox and every browser on iOS get a designed frosted look, and `Glass.Lens` refracts a backdrop you own in every engine.
 
 > [!note]
 >
@@ -31,7 +31,7 @@ It requires **Mantine 9.x** and **React 19**.
 
 - 🔍 **Real refraction**: the page behind the glass folds at the bezel through an SVG filter in `backdrop-filter` (Chromium-based browsers).
 - 🌈 **Colour fringe**: `dispersion` splits red, green and blue at the edge, blue bending most, as in real glass.
-- ❄️ **A frosted tier that looks designed**: in Safari, Firefox, on the server render and the first paint, a stronger veil, blur and a drawn bezel.
+- ❄️ **A frosted tier that looks designed**: in Safari, Firefox, every browser on iOS, on the server render and the first paint, a stronger veil, blur and a drawn bezel.
 - 🔦 **A light that follows**: `specular` turns the rim light and an inner glow toward the pointer, a lamp above the page, or a fixed angle; one shared listener, nothing running between events.
 - 🧩 **Polymorphic**: a `div`, a `button`, a link or a `Tabs.List`, with hover, press, focus and disabled states that never use opacity.
 - 🔎 **`Glass.Lens`**: refracts a copy of a scene you pass, with offsets and zoom, in every engine: heroes and image magnifiers.
