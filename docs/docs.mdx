@@ -59,10 +59,12 @@ function Hero() {
 }
 ```
 
-`scene` takes an element or a ref. The glass can sit inside it, beside other glasses: in the copy a `Glass` painted before this one shows flat, with its tint, light and content, as Chromium shows it behind; this one and those painted after keep their place and show nothing, so the layout around them does not move. The copy is decorative, `inert` and `aria-hidden`, and follows the scene when the page scrolls, the glass is dragged or the scene changes. It costs a second copy of that part of the DOM, so keep the scene to what is behind the glass, not the whole page, and mind these limits:
+`scene` takes an element or a ref. The glass can sit inside it, beside other glasses: in the copy a `Glass` earlier in the document shows flat, with its tint, light and content, as Chromium shows a glass under another; this one and those after it keep their place and show nothing, so the layout around them does not move. The copy is decorative, `inert` and `aria-hidden`, and follows the scene when the page scrolls, the glass is dragged or the scene changes. It costs a second copy of that part of the DOM, so keep the scene to what is behind the glass, not the whole page, and mind these limits:
 
 - the copy has no ids and a parent of its own, so a rule that reaches the scene through an id or its place (`>`, `:nth-child`) does not style it: style the scene by its own class;
 - a transform on the scene moves the copy with it, but a scale or a rotation does not carry over: put those inside the scene;
+- glasses are taken as painted in document order: a glass lifted with `z-index` above one that comes later in the document does not see it;
+- a field in the copy shows what the user types, but belongs to no form;
 - a canvas is copied as it looks at that moment, a video as its poster, an iframe empty;
 - an animation in the scene runs out of step in the copy: over a backdrop that animates, use `mode="frosted"`;
 - a query for text that is in the scene (`getByText` in a browser test) finds the copy too; `data-testid` is dropped from it;

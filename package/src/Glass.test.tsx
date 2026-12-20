@@ -438,7 +438,12 @@ describe('Glass', () => {
     screen.getByTestId('handle').style.transform = 'translate(4px, 4px)';
     await settle();
     expect(copyOf(container)!.firstElementChild).toBe(first);
+    // At rest, a change in the scene looks again for the glass it may have moved.
+    act(() => jest.advanceTimersByTime(500));
+    const raf = jest.spyOn(window, 'requestAnimationFrame');
     screen.getByTestId('content').querySelector('p')!.textContent = 'Changed';
+    await act(async () => {});
+    expect(raf).toHaveBeenCalled();
     await settle();
     expect(copyOf(container)!.firstElementChild).not.toBe(first);
     expect(copyOf(container)).toHaveTextContent('Changed');
@@ -472,11 +477,11 @@ describe('Glass', () => {
       glass.querySelector<HTMLElement>('[data-glass-copy]')!.firstElementChild!;
     const glassesIn = (glass: HTMLElement) =>
       Array.from(copyIn(glass).querySelectorAll<HTMLElement>('.mantine-Glass-root'));
-    // The second glass sees the first, as Chromium paints it under the second: flat, its veil and
-    // content, without a copy or a tier of its own; itself it holds empty.
+    // The second glass sees the first, as Chromium paints it under the second: flat, with its tier,
+    // veil and content, without a copy of its own; itself it holds empty.
     const [shown, itself] = glassesIn(second);
     expect(shown).toHaveTextContent('First');
-    expect(shown).not.toHaveAttribute('data-glass-mode');
+    expect(shown).toHaveAttribute('data-glass-mode', first.dataset.glassMode!);
     expect(shown.style.visibility).toBe('');
     expect(shown.querySelector('.mantine-Glass-tint')).not.toBeNull();
     expect(shown.querySelector('[data-glass-copy]')).toBeNull();
@@ -494,12 +499,15 @@ describe('Glass', () => {
     await settle();
     expect(copyIn(first)).toBe(seen[0]);
     expect(copyIn(second)).not.toBe(seen[1]);
-    // Its light, layers and inline style are not what the second shows; what it holds is.
+    // Updates to its light, in its inert surface, are not copied again; its own style and what it
+    // holds are.
     const shownNow = copyIn(second);
     surface(first).style.setProperty('--glass-angle', '10deg');
-    first.style.setProperty('--glass-radius', '9px');
     await settle();
     expect(copyIn(second)).toBe(shownNow);
+    first.style.setProperty('--glass-radius', '9px');
+    await settle();
+    expect(copyIn(second)).not.toBe(shownNow);
     screen.getByTestId('label').textContent = 'Changed';
     await settle();
     expect(copyIn(second)).toHaveTextContent('Changed');
@@ -524,6 +532,7 @@ describe('Glass', () => {
       );
     }
     const list = () => screen.getByTestId('list');
+    const set = jest.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
     const { container } = render(<Scrolled />);
     // Scrolled before the copy is made, then again after.
     list().scrollTop = 120;
@@ -544,11 +553,46 @@ describe('Glass', () => {
     // The box is placed from the scene's rectangle, which holds its transform already.
     expect(copy.style.getPropertyValue('transform')).toBe('none');
     expect(copy.style.getPropertyPriority('transform')).toBe('important');
+    // jsdom drops the individual transform properties, so the calls stand for them.
+    for (const name of ['translate', 'rotate', 'scale']) {
+      expect(set).toHaveBeenCalledWith(name, 'none', 'important');
+    }
     // A class on what carries the glass changes how the scene looks: a new copy.
     screen.getByTestId('card').classList.add('active');
     await act(async () => {});
     act(() => jest.advanceTimersByTime(300));
     expect(copyOf(container)!.firstElementChild).not.toBe(copy);
+  });
+
+  it('leaves the copied fields out of the form, showing what the user typed', async () => {
+    jest.useFakeTimers();
+    canvas();
+    function Signup() {
+      const [scene, setScene] = React.useState<HTMLDivElement | null>(null);
+      return (
+        <form data-testid="form">
+          <div ref={setScene}>
+            <input data-testid="name" required />
+            <Glass scene={scene}>Label</Glass>
+          </div>
+        </form>
+      );
+    }
+    const { container } = render(<Signup />);
+    const form = screen.getByTestId<HTMLFormElement>('form');
+    const field = screen.getByTestId<HTMLInputElement>('name');
+    const copied = copyOf(container)!.querySelector('input')!;
+    expect(copied).toHaveAttribute('form', '');
+    expect(Array.from(form.elements)).toEqual([field]);
+    fireEvent.input(field, { target: { value: 'Ada' } });
+    expect(copied.value).toBe('Ada');
+    expect(form.checkValidity()).toBe(true);
+    // A new copy keeps it: the value the user typed is in no attribute.
+    field.parentElement!.append(document.createElement('span'));
+    await act(async () => {});
+    act(() => jest.advanceTimersByTime(300));
+    expect(copyOf(container)!.querySelector('input')).not.toBe(copied);
+    expect(copyOf(container)!.querySelector('input')!.value).toBe('Ada');
   });
 
   it('frosts without a scene to copy, and removes the copy with the glass', () => {
