@@ -244,8 +244,11 @@
 
   /* The lip: brightest on the side away from the light. */
   .root[data-glass-mode='frosted'] > .surface > .refraction::after {
-    padding: 2px;
-    border-width: calc(var(--glass-band-size) - 2px);
+    /* Never wider than the band, so a zero bezel draws no lip. */
+    --glass-lip-size: min(2px, var(--glass-band-size));
+
+    padding: var(--glass-lip-size);
+    border-width: calc(var(--glass-band-size) - var(--glass-lip-size));
     background: conic-gradient(
         from 320deg,
         color-mix(in srgb, var(--glass-lip) 35%, transparent),

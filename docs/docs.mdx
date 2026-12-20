@@ -35,7 +35,7 @@ The content is a direct child of the root, so `Glass` can wrap anything and keep
 
 - `bezel`: the width in px of the band that bends. Past it the glass is flat. It never takes more than a third of the short side, so a small button keeps a flat middle.
 - `refraction`: how far the bezel bends the page, from 0 (a flat pane) to 1. At the edge, the glass shows what is 2.2 bezels further in, and never past the centre. In the frosted tier it sets how deep the drawn edge looks.
-- `dispersion`: the colour fringe, from 0 to 1. Blue bends most, as in real glass. At 0 the filter runs one displacement pass instead of three. In the frosted tier it tints the drawn edge, warm toward the light and cool away from it.
+- `dispersion`: the colour fringe, from 0 to 1. Blue bends most, as in real glass. At 0 the filter runs one displacement pass instead of three. In the frosted tier it tints the drawn edge, warm toward the light at rest and cool away from it.
 - `frost`: blur in px. The default, 2, keeps text on the glass readable over busy type; 0 gives a perfectly sharp middle.
 - `tint`: a theme colour or any CSS colour, laid over the glass at 30%. Without it the glass has a neutral veil of the color scheme.
 - `radius`, `bezel` and `frost` are responsive: pass an object of breakpoints, as with any Mantine style prop.
