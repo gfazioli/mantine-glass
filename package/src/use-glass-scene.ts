@@ -103,12 +103,27 @@ function follow(place: () => boolean) {
 const important = (node: HTMLElement, rules: [string, string][]) =>
   rules.forEach(([property, value]) => node.style.setProperty(property, value, 'important'));
 
-// Whether the page paints `glass` before `self`, so `self` shows it: earlier in the document, or
-// holding it.
+// Whether `glass` is taken as painted under `self`: earlier in the document, or holding it. A
+// z-index that lifts an earlier glass above a later one is not seen.
 const before = (glass: Element, self: Element | null) =>
   !!self &&
   glass !== self &&
   !!(glass.compareDocumentPosition(self) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+const FIELDS = 'button, fieldset, input, object, output, select, textarea';
+
+// What the user types or picks after the copy was made: a clone takes the value it had then.
+function fill(copy: Element | undefined, node: EventTarget | null) {
+  if (node instanceof HTMLInputElement && copy instanceof HTMLInputElement) {
+    copy.checked = node.checked;
+    if (node.type !== 'file') copy.value = node.value;
+  } else if (
+    (node instanceof HTMLTextAreaElement && copy instanceof HTMLTextAreaElement) ||
+    (node instanceof HTMLSelectElement && copy instanceof HTMLSelectElement)
+  ) {
+    copy.value = node.value;
+  }
+}
 
 // One copy of a scene as one glass sees it, and each element of the scene with its copy.
 interface Copying {
@@ -133,17 +148,19 @@ function copyNode(node: Node, at: Copying): Node | null {
       copy.removeAttribute(name);
     }
   });
+  // A field of the copy belongs to no form: required and left empty, it would stop the submit.
+  if (copy.matches(FIELDS)) copy.setAttribute('form', '');
   if (
     node !== at.scene &&
     node instanceof HTMLElement &&
     copy instanceof HTMLElement &&
     node.matches(GLASS)
   ) {
-    copy.removeAttribute('data-glass-mode');
-    // A glass painted before this one is behind it, as on Chromium: it shows flat, its veil, light
-    // and content without a copy of its own. This one and those painted after keep their box, empty
-    // and hidden: removed, what follows in the flow would move up under the glass.
+    // A glass under this one shows, as on Chromium: flat, with its tier, veil, light and content,
+    // without a copy of its own. This one and those above it keep their box, empty and hidden:
+    // removed, what follows in the flow would move up under the glass.
     if (!before(node, at.self)) {
+      copy.removeAttribute('data-glass-mode');
       important(copy, [
         ['visibility', 'hidden'],
         ['box-sizing', 'border-box'],
@@ -172,7 +189,7 @@ function copyNode(node: Node, at: Copying): Node | null {
   return copy;
 }
 
-/** An inert, decorative copy of the scene, as one glass sees it: nothing exists or runs twice. */
+/** An inert, decorative copy of the scene, as one glass sees it: no id, script, sound or form field. */
 function copyScene(at: Copying) {
   const copy = copyNode(at.scene, at) as HTMLElement;
   // The copy fills the box that stands in for the scene's, wherever the scene's own rules put it;
@@ -260,6 +277,8 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
     }
   };
   const onScroll = (event: Event) => scrolls(event.target);
+  const onField = (event: Event) =>
+    fill(event.target instanceof Element ? pairs.get(event.target) : undefined, event.target);
 
   // By left and top, never a transform: Safari 27 bends a transformed copy in the wrong place.
   const place = () => {
@@ -279,18 +298,16 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
     return true;
   };
 
-  // What changes the copy. Not a copy, nor what happens in a glass the copy holds empty, nor the
-  // light, layers or inline style of one it shows flat. A style on something that carries glasses,
-  // such as a drag handle, counts when one of them shows.
+  // What changes the copy. Not a copy (the copies' moves, every frame they follow, leave first),
+  // nor what happens in a glass the copy holds empty, nor the light and layers in the inert surface
+  // of one it shows. A style on something that carries glasses, such as a drag handle, counts when
+  // one of them shows.
   const counts = (record: MutationRecord) => {
     const node = record.target instanceof Element ? record.target : record.target.parentElement;
     if (!node || node.closest('[data-glass-copy]')) return false;
     const glass = node.closest(GLASS);
     if (glass && glass !== scene && scene.contains(glass)) {
-      const layer = node.closest('[aria-hidden="true"]');
-      const own =
-        node === glass ? record.attributeName === 'style' : layer?.parentElement === glass;
-      return before(glass, self) && !own;
+      return before(glass, self) && node.closest('[inert]')?.parentElement !== glass;
     }
     if (record.type !== 'attributes' || record.attributeName !== 'style' || node === scene) {
       return true;
@@ -314,6 +331,8 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
   place();
   const unfollow = follow(place);
   document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+  document.addEventListener('input', onField, true);
+  document.addEventListener('change', onField, true);
   const sizes =
     typeof ResizeObserver === 'undefined'
       ? null
@@ -349,6 +368,8 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
   return () => {
     unfollow();
     document.removeEventListener('scroll', onScroll, { capture: true });
+    document.removeEventListener('input', onField, true);
+    document.removeEventListener('change', onField, true);
     sizes?.disconnect();
     changes?.disconnect();
     clearTimeout(timer);
