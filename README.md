@@ -27,6 +27,12 @@ It requires **Mantine 9.x** and **React 19**.
 >
 > → [Demo and Documentation](https://gfazioli.github.io/mantine-glass/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
+## Video tutorial
+
+[![Add a glass toolbar to your page | Mantine Extensions Tutorial 08](https://i.ytimg.com/vi/4FjcKc89rSU/maxresdefault.jpg)](https://www.youtube.com/watch?v=4FjcKc89rSU)
+
+**Add a glass toolbar to your page** (1:54): install Glass, wrap a toolbar in it, shape the bend with refraction and dispersion, tint it, make a glass button with the component prop and fix its light with specular, pass the page as scene so the glass bends in every engine, and build a magnifier with Glass.Lens and zoom. More in the [Mantine Extensions Tutorials](https://www.youtube.com/playlist?list=PLdYqZHmBU1Bk) playlist.
+
 ## Features
 
 - 🔍 **Real refraction**: the page behind the glass folds at the bezel through an SVG filter in `backdrop-filter` (Chromium-based browsers).
