@@ -23,7 +23,7 @@ function Page() {
         ))}
       </Group>
       <Text fz="xs" mt="xs">
-        Chromium refracts it; Safari and Firefox frost it.
+        Chromium refracts it; Safari, Firefox and iOS frost it.
       </Text>
     </Box>
   );
@@ -69,7 +69,7 @@ function Page() {
         ))}
       </Group>
       <Text fz="xs" mt="xs">
-        Chromium refracts it; Safari and Firefox frost it.
+        Chromium refracts it; Safari, Firefox and iOS frost it.
       </Text>
     </Box>
   );
