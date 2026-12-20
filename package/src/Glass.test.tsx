@@ -197,8 +197,13 @@ describe('Glass', () => {
     const { container } = render(<Glass mode="refract" />);
     const root = container.querySelector('.mantine-Glass-root')!;
     expect(root).toHaveAttribute('data-glass-mode', 'refract');
-    expect(container.querySelector('filter')).not.toBeNull();
     expect(container.querySelector('.mantine-Glass-backdrop')).toBeNull();
+    // Safari draws nothing for a CSS filter whose region is in user space.
+    const filter = container.querySelector('filter')!;
+    expect(filter).toHaveAttribute('filterUnits', 'objectBoundingBox');
+    expect(filter).toHaveAttribute('width', '1');
+    expect(filter).toHaveAttribute('primitiveUnits', 'userSpaceOnUse');
+    expect(filter.querySelector('feImage')).not.toHaveAttribute('width');
   });
 
   it('writes dimensions as px variables, and responsive ones as media queries', () => {
