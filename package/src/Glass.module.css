@@ -123,14 +123,24 @@
   backdrop-filter: blur(calc(var(--glass-frost) + 10px)) saturate(1.6);
 }
 
-/* Glass.Lens: the same filter on a copy of the scene the component owns. */
-.root[data-glass-mode='lens'] > .surface > .refraction {
+/* Glass.Lens, and Glass over a known scene where the engine has no such backdrop filter: the same
+   filter on a copy of the scene the component owns. */
+.root[data-glass-mode='lens'] > .surface > .refraction,
+.root[data-glass-mode='scene'] > .surface > .refraction {
   filter: var(--glass-filter, blur(0)) blur(var(--glass-frost)) saturate(var(--glass-saturate));
 }
 
-.backdrop {
-  transform: scale(var(--glass-zoom, 1));
-  transform-origin: center;
+/* The lens's copy, magnified around the lens centre. By zoom, left and top, never a transform:
+   under one, Safari bends the copy in the wrong place or not at all. */
+.root[data-glass-mode='lens'] > .surface > .refraction > .backdrop {
+  inset: auto;
+  top: calc((1 - var(--glass-zoom, 1)) * 50% - var(--glass-offset-y, 0px) * var(--glass-zoom, 1));
+  left: calc((1 - var(--glass-zoom, 1)) * 50% - var(--glass-offset-x, 0px) * var(--glass-zoom, 1));
+
+  & > span {
+    display: block;
+    zoom: var(--glass-zoom, 1);
+  }
 }
 
 .tint {

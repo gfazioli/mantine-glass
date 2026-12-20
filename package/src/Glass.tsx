@@ -8,11 +8,14 @@ import {
   type GlassStylesNames,
   varsResolver,
 } from './GlassSurface';
+import type { GlassScene } from './use-glass-scene';
 import classes from './Glass.module.css';
 
 export interface GlassProps extends GlassBaseProps, StylesApiProps<GlassFactory> {
   /** `auto` refracts where the engine can (Chromium) and frosts elsewhere; `frosted` always frosts, for large panes or a backdrop that animates; `refract` skips detection, for tests. @default auto */
   mode?: 'auto' | 'refract' | 'frosted';
+  /** The element behind the glass, or a ref to it. Where the engine cannot refract the live page (Safari, Firefox, every browser on iOS), `Glass` refracts an inert copy of it, kept in place, instead of frosting. Chromium does not need it */
+  scene?: GlassScene;
 }
 
 export type GlassFactory = PolymorphicFactory<{

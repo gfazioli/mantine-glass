@@ -22,6 +22,7 @@ import { GlassMediaVariables, isResponsive, toPx } from './GlassMediaVariables';
 import { useBackdropSupport } from './support';
 import { useGlassFilter } from './use-glass-filter';
 import { useGlassLight } from './use-glass-light';
+import { useGlassScene } from './use-glass-scene';
 import classes from './Glass.module.css';
 
 export type GlassStylesNames = 'root' | 'surface' | 'refraction' | 'backdrop' | 'tint' | 'rim';
@@ -121,6 +122,7 @@ export function GlassSurface(input: SurfaceProps) {
     specular,
     autoContrast,
     mode,
+    scene,
     backdrop,
     offsetX = 0,
     offsetY = 0,
@@ -153,11 +155,14 @@ export function GlassSurface(input: SurfaceProps) {
   });
   const reduceMotion = useReducedMotion();
   const supported = useBackdropSupport(!lens && mode === 'auto');
+  // Where the engine cannot bend the live page, a copy of the scene stands in for it.
+  const copy = useGlassScene(scene, !lens && !unstyled && mode === 'auto' && !supported);
   const optics = useGlassFilter<HTMLSpanElement>({
     refraction,
     dispersion,
     // Radius and bezel are read from the element's CSS, which knows the breakpoint.
-    enabled: !unstyled && (lens || mode === 'refract' || (mode === 'auto' && supported)),
+    enabled:
+      !unstyled && (lens || mode === 'refract' || (mode === 'auto' && (supported || copy.active))),
   });
   const [surface, setSurface] = useState<HTMLSpanElement | null>(null);
   const surfaceRef = useMergedRef(optics.ref, setSurface);
@@ -165,7 +170,8 @@ export function GlassSurface(input: SurfaceProps) {
   const tinted = !!tint;
   const light = specular === false ? undefined : typeof specular === 'number' ? 'fixed' : specular;
   // Refract once the map exists, or at once when there is nothing to bend; frosted until then.
-  const tier = lens ? 'lens' : optics.filter || optics.flat ? 'refract' : 'frosted';
+  const bends = optics.filter || optics.flat;
+  const tier = lens ? 'lens' : !bends ? 'frosted' : copy.active ? 'scene' : 'refract';
   return (
     <Box
       {...getStyles('root', { focusable: true })}
@@ -198,20 +204,17 @@ export function GlassSurface(input: SurfaceProps) {
             <Box
               component="span"
               {...getStyles('backdrop')}
-              __vars={{ '--glass-zoom': String(Math.max(0.01, zoom)) }}
+              __vars={{
+                '--glass-zoom': String(Math.max(0.01, zoom)),
+                '--glass-offset-x': `${offsetX}px`,
+                '--glass-offset-y': `${offsetY}px`,
+              }}
             >
-              <span
-                style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  transform: `translate(${-offsetX}px, ${-offsetY}px)`,
-                }}
-              >
-                {backdrop}
-              </span>
+              <span>{backdrop}</span>
             </Box>
           )}
+          {/* Only once there is a map to bend it with: an engine without layout never copies. */}
+          {tier === 'scene' && <span {...getStyles('backdrop')} ref={copy.ref} />}
         </span>
         <span {...getStyles('tint')} />
         {specular !== false && <span {...getStyles('rim')} />}
