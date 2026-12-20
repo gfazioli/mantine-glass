@@ -42,9 +42,30 @@ The content is a direct child of the root, so `Glass` can wrap anything and keep
 
 ## Browser support
 
-True refraction of the live page needs an SVG filter inside `backdrop-filter`, which only Chromium-based browsers paint today (Chrome, Edge, Brave, Arc, Dia, Opera). Everywhere else, and on the server render and the first paint, `Glass` uses its frosted tier: a designed look with a stronger veil and blur and a drawn bezel, whose depth and colour fringe follow `refraction` and `dispersion`, never a broken one. `Glass.Lens` refracts in every engine, because it bends a copy of the scene it owns.
+True refraction of the live page needs an SVG filter inside `backdrop-filter`, which only Chromium-based browsers paint today (Chrome, Edge, Brave, Arc, Dia, Opera). No other engine can bend what it has not been given, so `Glass` has two answers there. Hand it the element behind it as `scene` and it bends an inert copy of that element, kept in line with the real one: the same refraction, in Safari, Firefox and every browser on iOS. Without a scene, and on the server render and the first paint, it uses its frosted tier: a designed look with a stronger veil and blur and a drawn bezel, whose depth and colour fringe follow `refraction` and `dispersion`, never a broken one. `Glass.Lens` refracts in every engine too, because it bends a copy of the scene you pass.
 
 <Demo data={demos.tiers} />
+
+```tsx
+function Hero() {
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div ref={setScene} className={classes.hero}>
+      <img src="/hero.jpg" alt="" />
+      <Glass scene={scene}>Label</Glass>
+    </div>
+  );
+}
+```
+
+`scene` takes an element or a ref. The glass can sit inside it: in the copy every `Glass` keeps its place and shows nothing, so the layout around it does not move. The copy is decorative, `inert` and `aria-hidden`, and follows the scene when the page scrolls, the glass is dragged or the scene changes. It costs a second copy of that part of the DOM, so keep the scene to what is behind the glass, not the whole page, and mind these limits:
+
+- the copy has no ids, so a rule that reaches the scene through an id does not style it: style the scene by class;
+- a canvas is copied as it looks at that moment, a video as its poster, an iframe empty;
+- an animation in the scene runs out of step in the copy: over a backdrop that animates, use `mode="frosted"`;
+- a query for text that is in the scene (`getByText` in a browser test) finds the copy too; `data-testid` is dropped from it;
+- Chromium makes no copy and ignores `scene`.
 
 <Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
   <Table.Thead>
@@ -61,8 +82,13 @@ True refraction of the live page needs an SVG filter inside `backdrop-filter`, w
       <Table.Td>The page behind, through the refraction filter, a little frost and saturation</Table.Td>
     </Table.Tr>
     <Table.Tr>
+      <Table.Td>scene</Table.Td>
+      <Table.Td>Safari, Firefox and every browser on iOS, with a scene and mode auto</Table.Td>
+      <Table.Td>An inert copy of the scene, kept in line with it, through the same filter, frost and saturation</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
       <Table.Td>frosted</Table.Td>
-      <Table.Td>Safari, Firefox, every browser on iOS, the server render and the first paint, or mode frosted</Table.Td>
+      <Table.Td>Safari, Firefox and every browser on iOS without a scene; the server render and the first paint; mode frosted</Table.Td>
       <Table.Td>The page behind, blurred by frost plus 10px, a thicker veil and a drawn bezel that follows refraction and dispersion</Table.Td>
     </Table.Tr>
     <Table.Tr>
@@ -73,7 +99,7 @@ True refraction of the live page needs an SVG filter inside `backdrop-filter`, w
   </Table.Tbody>
 </Table>
 
-The tier in use is on the root as `data-glass-mode`. In Chromium the glass is frosted for its first frames, until it has measured itself and built its map: the map depends on the element's size, so it cannot be rendered on the server.
+The tier in use is on the root as `data-glass-mode`. The glass is frosted for its first frames, until it has measured itself and built its map: the map depends on the element's size, so it cannot be rendered on the server.
 
 `mode="frosted"` forces the blur everywhere. Use it for a full-width panel, or over a backdrop that animates all the time: in the refract tier the filter runs again over the element on every frame the page behind it changes.
 

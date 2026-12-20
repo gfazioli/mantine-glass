@@ -41,9 +41,11 @@ function Icon({ path, size = 26 }: { path: string; size?: number }) {
 
 function Demo() {
   const [selected, setSelected] = useState(0);
+  // The element behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
 
   return (
-    <div className={classes.stage}>
+    <div className={classes.stage} ref={setScene}>
       <div className={classes.headline}>
         Bend <em>light,</em> not <em>pixels</em>
       </div>
@@ -62,7 +64,7 @@ function Demo() {
       </div>
 
       <Draggable label="Glass tab bar" initial={(w) => ({ x: (w - 336) / 2 - 40, y: barTop(w) })}>
-        <Glass className={classes.bar} radius={35} c="white">
+        <Glass className={classes.bar} radius={35} c="white" scene={scene}>
           <span className={classes.selected}
             style={{ transform: \`translateX(\${selected * 100}%)\` }} />
           {tabs.map(([label, path], index) => (
@@ -75,7 +77,7 @@ function Demo() {
       </Draggable>
 
       <Draggable label="Glass button" initial={(w) => ({ x: w * 0.66, y: 250 })}>
-        <Glass className={classes.knob} radius={46} c="white">
+        <Glass className={classes.knob} radius={46} c="white" scene={scene}>
           <Icon path="M12 5v14M5 12h14" size={32} />
         </Glass>
       </Draggable>
@@ -123,9 +125,11 @@ function Icon({ path, size = 26 }: { path: string; size?: number }) {
 
 function Demo() {
   const [selected, setSelected] = useState(0);
+  // The element behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
 
   return (
-    <div className={classes.stage}>
+    <div className={classes.stage} ref={setScene}>
       <div className={classes.headline}>
         Bend <em>light,</em> not <em>pixels</em>
       </div>
@@ -147,7 +151,7 @@ function Demo() {
       </div>
 
       <Draggable label="Glass tab bar" initial={(w) => ({ x: (w - 336) / 2 - 40, y: barTop(w) })}>
-        <Glass className={classes.bar} radius={35} c="white">
+        <Glass className={classes.bar} radius={35} c="white" scene={scene}>
           <span
             className={classes.selected}
             style={{ transform: `translateX(${selected * 100}%)` }}
@@ -168,7 +172,7 @@ function Demo() {
       </Draggable>
 
       <Draggable label="Glass button" initial={(w) => ({ x: w * 0.66, y: 250 })}>
-        <Glass className={classes.knob} radius={46} c="white">
+        <Glass className={classes.knob} radius={46} c="white" scene={scene}>
           <Icon path="M12 5v14M5 12h14" size={32} />
         </Glass>
       </Draggable>

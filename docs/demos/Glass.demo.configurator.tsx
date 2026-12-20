@@ -1,26 +1,32 @@
 import { Glass } from '@gfazioli/mantine-glass';
 import { MantineDemo } from '@mantinex/demo';
-import React from 'react';
+import React, { useState } from 'react';
 import { Backdrop } from './Backdrop';
 import { BACKDROP_SOURCE } from './sources';
 
 const code = `
+import { useState } from 'react';
 import { Glass } from '@gfazioli/mantine-glass';
 import { Backdrop } from './Backdrop';
 
 function Demo() {
+  // The element behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
   return (
-    <Backdrop>
-      <Glass w={260} h={120}{{props}} />
+    <Backdrop ref={setScene}>
+      <Glass scene={scene} w={260} h={120}{{props}} />
     </Backdrop>
   );
 }
 `;
 
 function Demo(props: React.ComponentProps<typeof Glass>) {
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
   return (
-    <Backdrop>
-      <Glass w={260} h={120} {...props} />
+    <Backdrop ref={setScene}>
+      <Glass scene={scene} w={260} h={120} {...props} />
     </Backdrop>
   );
 }
@@ -61,13 +67,6 @@ export const configurator: MantineDemo = {
       initialValue: 'pointer',
       libraryValue: 'pointer',
       data: ['pointer', 'position'],
-    },
-    {
-      type: 'segmented',
-      prop: 'mode',
-      initialValue: 'auto',
-      libraryValue: 'auto',
-      data: ['auto', 'frosted'],
     },
   ],
 };

@@ -1,9 +1,10 @@
 import { Glass } from '@gfazioli/mantine-glass';
 import { Box, Group, Stack, Text } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
-import React from 'react';
+import React, { useState } from 'react';
 
 const code = `
+import { useState } from 'react';
 import { Glass } from '@gfazioli/mantine-glass';
 import { Box, Group, Stack, Text } from '@mantine/core';
 
@@ -21,16 +22,30 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-// The page behind the glass: text, so frost and tint show what they do to it.
-function OverText({ children }: { children: React.ReactNode }) {
+type WithScene<T> = { children: (scene: T | null) => React.ReactNode };
+
+// The page behind the glass: text, so frost and tint show what they do to it. Each glass gets it
+// as scene: Safari and Firefox bend a copy of it.
+function OverText({ children }: WithScene<HTMLParagraphElement>) {
+  const [scene, setScene] = useState<HTMLParagraphElement | null>(null);
   return (
     <Box pos="relative" style={{ flex: 1, overflow: 'hidden' }}>
-      <Text fz="xs" lh={1.35} aria-hidden="true" pos="absolute" inset={0}>
+      <Text ref={setScene} fz="xs" lh={1.35} aria-hidden="true" pos="absolute" inset={0}>
         {text}
       </Text>
       <Group gap="sm" pos="relative" py={6}>
-        {children}
+        {children(scene)}
       </Group>
+    </Box>
+  );
+}
+
+// A flat colour behind the glass, its scene too.
+function OnColor({ bg, children }: { bg: string } & WithScene<HTMLDivElement>) {
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+  return (
+    <Box ref={setScene} bg={bg} p="sm">
+      {children(scene)}
     </Box>
   );
 }
@@ -42,20 +57,24 @@ function Demo() {
     <Stack gap="md" p="md">
       <Row label="frost">
         <OverText>
-          {[0, 2, 8, 16].map((frost) => (
-            <Glass key={frost} {...button} frost={frost}>
-              {frost}
-            </Glass>
-          ))}
+          {(scene) =>
+            [0, 2, 8, 16].map((frost) => (
+              <Glass key={frost} {...button} scene={scene} frost={frost}>
+                {frost}
+              </Glass>
+            ))
+          }
         </OverText>
       </Row>
       <Row label="tint">
         <OverText>
-          {[undefined, 'blue', 'grape', 'dark'].map((tint) => (
-            <Glass key={tint ?? 'none'} {...button} tint={tint}>
-              {tint ?? 'none'}
-            </Glass>
-          ))}
+          {(scene) =>
+            [undefined, 'blue', 'grape', 'dark'].map((tint) => (
+              <Glass key={tint ?? 'none'} {...button} scene={scene} tint={tint}>
+                {tint ?? 'none'}
+              </Glass>
+            ))
+          }
         </OverText>
       </Row>
       <Row label="autoContrast">
@@ -63,11 +82,13 @@ function Demo() {
           {[false, true].map((autoContrast) => (
             <Group key={String(autoContrast)} gap={0}>
               {['#000', '#fff'].map((bg) => (
-                <Box key={bg} bg={bg} p="sm">
-                  <Glass {...button} autoContrast={autoContrast}>
-                    {String(autoContrast)}
-                  </Glass>
-                </Box>
+                <OnColor key={bg} bg={bg}>
+                  {(scene) => (
+                    <Glass {...button} scene={scene} autoContrast={autoContrast}>
+                      {String(autoContrast)}
+                    </Glass>
+                  )}
+                </OnColor>
               ))}
             </Group>
           ))}
@@ -94,16 +115,30 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-// The page behind the glass: text, so frost and tint show what they do to it.
-function OverText({ children }: { children: React.ReactNode }) {
+type WithScene<T> = { children: (scene: T | null) => React.ReactNode };
+
+// The page behind the glass: text, so frost and tint show what they do to it. Each glass gets it
+// as scene: Safari and Firefox bend a copy of it.
+function OverText({ children }: WithScene<HTMLParagraphElement>) {
+  const [scene, setScene] = useState<HTMLParagraphElement | null>(null);
   return (
     <Box pos="relative" style={{ flex: 1, overflow: 'hidden' }}>
-      <Text fz="xs" lh={1.35} aria-hidden="true" pos="absolute" inset={0}>
+      <Text ref={setScene} fz="xs" lh={1.35} aria-hidden="true" pos="absolute" inset={0}>
         {text}
       </Text>
       <Group gap="sm" pos="relative" py={6}>
-        {children}
+        {children(scene)}
       </Group>
+    </Box>
+  );
+}
+
+// A flat colour behind the glass, its scene too.
+function OnColor({ bg, children }: { bg: string } & WithScene<HTMLDivElement>) {
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+  return (
+    <Box ref={setScene} bg={bg} p="sm">
+      {children(scene)}
     </Box>
   );
 }
@@ -115,20 +150,24 @@ function Demo() {
     <Stack gap="md" p="md">
       <Row label="frost">
         <OverText>
-          {[0, 2, 8, 16].map((frost) => (
-            <Glass key={frost} {...button} frost={frost}>
-              {frost}
-            </Glass>
-          ))}
+          {(scene) =>
+            [0, 2, 8, 16].map((frost) => (
+              <Glass key={frost} {...button} scene={scene} frost={frost}>
+                {frost}
+              </Glass>
+            ))
+          }
         </OverText>
       </Row>
       <Row label="tint">
         <OverText>
-          {[undefined, 'blue', 'grape', 'dark'].map((tint) => (
-            <Glass key={tint ?? 'none'} {...button} tint={tint}>
-              {tint ?? 'none'}
-            </Glass>
-          ))}
+          {(scene) =>
+            [undefined, 'blue', 'grape', 'dark'].map((tint) => (
+              <Glass key={tint ?? 'none'} {...button} scene={scene} tint={tint}>
+                {tint ?? 'none'}
+              </Glass>
+            ))
+          }
         </OverText>
       </Row>
       <Row label="autoContrast">
@@ -136,11 +175,13 @@ function Demo() {
           {[false, true].map((autoContrast) => (
             <Group key={String(autoContrast)} gap={0}>
               {['#000', '#fff'].map((bg) => (
-                <Box key={bg} bg={bg} p="sm">
-                  <Glass {...button} autoContrast={autoContrast}>
-                    {String(autoContrast)}
-                  </Glass>
-                </Box>
+                <OnColor key={bg} bg={bg}>
+                  {(scene) => (
+                    <Glass {...button} scene={scene} autoContrast={autoContrast}>
+                      {String(autoContrast)}
+                    </Glass>
+                  )}
+                </OnColor>
               ))}
             </Group>
           ))}
