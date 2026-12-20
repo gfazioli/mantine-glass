@@ -1,4 +1,4 @@
-# Mantine Glass Component
+# Mantine Glass
 
 <img alt="Mantine Glass" src="./logo.jpeg" />
 
@@ -15,41 +15,106 @@
 
 </div>
 
+
 ## Overview
 
-Glass is a polymorphic Mantine surface for floating controls, headers and image lenses. Its rounded edge bends the backdrop while the foreground stays sharp.
+This component is created on top of the [Mantine](https://mantine.dev/) library.
+It requires **Mantine 9.x** and **React 19**.
+
+[Mantine Glass](https://gfazioli.github.io/mantine-glass/) is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe, while the middle stays flat so whatever sits on the glass reads; a rim of light follows the pointer. True refraction of the live page runs in Chromium-based browsers; Safari and Firefox get a designed frosted look, and `Glass.Lens` refracts a backdrop you own in every engine.
+
+> [!note]
+>
+> → [Demo and Documentation](https://gfazioli.github.io/mantine-glass/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
 
 ## Features
 
-* Live SVG backdrop refraction on supported Chromium browsers, with a frosted fallback.
-* `Glass.Lens` for a known scene, with sample offsets and centered zoom.
-* Adjustable bezel, RGB dispersion, frost, theme tint and pointer or position highlights.
-* `useGlassFilter` for custom shapes. Bounded geometry cache, no new runtime dependencies.
+- 🔍 **Real refraction**: the page behind the glass folds at the bezel through an SVG filter in `backdrop-filter` (Chromium-based browsers).
+- 🌈 **Colour fringe**: `dispersion` splits red, green and blue at the edge, blue bending most, as in real glass.
+- ❄️ **A frosted tier that looks designed**: in Safari, Firefox, on the server render and the first paint, a stronger veil, blur and a drawn bezel.
+- 🔦 **A light that follows**: `specular` turns the rim light and an inner glow toward the pointer, a lamp above the page, or a fixed angle; one shared listener, nothing running between events.
+- 🧩 **Polymorphic**: a `div`, a `button`, a link or a `Tabs.List`, with hover, press, focus and disabled states that never use opacity.
+- 🔎 **`Glass.Lens`**: refracts a copy of a scene you pass, with offsets and zoom, in every engine: heroes and image magnifiers.
+- 🪝 **`useGlassFilter()`**: the same filter for your own rounded elements.
+- 🎨 **Mantine-native**: light and dark values, `tint` with theme colours, `autoContrast`, responsive `radius`, `bezel` and `frost`, the Styles API, reduced motion and forced colours.
 
 ## Installation
 
-```bash
+```sh
 npm install @gfazioli/mantine-glass
 ```
+or 
 
-Import the CSS after Mantine core and use Glass inside a MantineProvider:
+```sh
+yarn add @gfazioli/mantine-glass
+```
+
+After installation import package styles at the root of your application:
 
 ```tsx
-import '@mantine/core/styles.css';
 import '@gfazioli/mantine-glass/styles.css';
-import { Glass } from '@gfazioli/mantine-glass';
+```
 
-export function Toolbar() {
+## Usage
+
+```tsx
+import { Glass } from '@gfazioli/mantine-glass';
+import { ActionIcon, Group } from '@mantine/core';
+
+function Toolbar() {
   return (
-    <Glass component="nav" aria-label="Library" p="md" radius="xl" bezel={22}>
-      <a href="/albums">Albums</a>
+    <Glass component="nav" aria-label="Player" px="md" py="xs" radius="xl">
+      <Group gap="xs">
+        <ActionIcon variant="subtle" aria-label="Previous">⏮</ActionIcon>
+        <ActionIcon variant="subtle" aria-label="Play">▶</ActionIcon>
+        <ActionIcon variant="subtle" aria-label="Next">⏭</ActionIcon>
+      </Group>
     </Glass>
   );
 }
 ```
 
-## Documentation
+A lens over a backdrop you own, in every engine:
 
-[Examples and API guide](docs/docs.mdx) · [Interactive gallery source](docs/demos/Gallery.tsx)
+```tsx
+import { Glass } from '@gfazioli/mantine-glass';
 
-For local development run `yarn install`, `yarn build`, `yarn docgen` and `yarn dev`. Run `yarn test` for type checks, lint and Jest.
+function Magnifier({ x, y }: { x: number; y: number }) {
+  return (
+    <Glass.Lens
+      pos="absolute"
+      left={x}
+      top={y}
+      w={140}
+      h={140}
+      radius={70}
+      zoom={1.6}
+      backdrop={<img src="/hero.jpg" width={640} height={360} alt="" />}
+      offsetX={x}
+      offsetY={y}
+    />
+  );
+}
+```
+
+## Sponsor
+
+<div align="center">
+
+[<kbd> <br/> ❤️ If this component has been useful to you or your team, please consider becoming a sponsor <br/> </kbd>](https://github.com/sponsors/gfazioli?o=esc)
+
+</div>
+
+Your support helps me:
+
+- Keep the project actively maintained with timely bug fixes and security updates	
+- Add new features, improve performance, and refine the developer experience	
+- Expand test coverage and documentation for smoother adoption	
+- Ensure long‑term sustainability without relying on ad hoc free time	
+- Prioritize community requests and roadmap items that matter most
+
+Open source thrives when those who benefit can give back—even a small monthly contribution makes a real difference. Sponsorships help cover maintenance time, infrastructure, and the countless invisible tasks that keep a project healthy.
+
+Your help truly matters.
+
+💚 [Become a sponsor](https://github.com/sponsors/gfazioli?o=esc) today and help me keep this project reliable, up‑to‑date, and growing for everyone.
