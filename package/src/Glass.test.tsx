@@ -256,19 +256,6 @@ describe('Glass', () => {
     }
   });
 
-  it('hands refraction and dispersion to the frosted tier, clamped to 0..1', () => {
-    const { container } = render(<Glass mode="frosted" refraction={1.4} dispersion={0.3} />);
-    const root = container.querySelector<HTMLElement>('.mantine-Glass-root')!;
-    expect(root.style.getPropertyValue('--glass-refraction')).toBe('1');
-    expect(root.style.getPropertyValue('--glass-dispersion')).toBe('0.3');
-    const { root: vars } = Glass.varsResolver(
-      DEFAULT_THEME,
-      { refraction: Number.NaN } as never,
-      undefined
-    );
-    expect(vars).toMatchObject({ '--glass-refraction': '0' });
-  });
-
   it('marks tint, autoContrast and the kind of light on the root', () => {
     const { container, rerender } = render(<Glass mode="frosted" autoContrast specular={40} />);
     const root = () => container.querySelector<HTMLElement>('.mantine-Glass-root')!;

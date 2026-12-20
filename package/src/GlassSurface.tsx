@@ -15,7 +15,6 @@ import {
 } from '@mantine/core';
 import { useMergedRef, useReducedMotion } from '@mantine/hooks';
 import React, { useState } from 'react';
-import { unit } from './displacement';
 import type { GlassFactory, GlassProps } from './Glass';
 import type { GlassLensProps } from './GlassLens';
 import { GlassMediaVariables, isResponsive, toPx } from './GlassMediaVariables';
@@ -31,8 +30,6 @@ export type GlassCssVariables = {
     | '--glass-radius'
     | '--glass-bezel'
     | '--glass-frost'
-    | '--glass-refraction'
-    | '--glass-dispersion'
     | '--glass-tint'
     | '--glass-tint-opacity'
     | '--glass-angle'
@@ -74,7 +71,7 @@ const glassDefaultProps = {
 } as const;
 
 export const varsResolver = createVarsResolver<GlassFactory>(
-  (theme, { radius, bezel, refraction, dispersion, frost, tint, specular }) => {
+  (theme, { radius, bezel, frost, tint, specular }) => {
     // Responsive dimensions belong to GlassMediaVariables, which inline styles would override.
     const responsive = isResponsive({ radius, bezel, frost });
     return {
@@ -83,9 +80,6 @@ export const varsResolver = createVarsResolver<GlassFactory>(
           responsive || radius === undefined ? undefined : getRadius(radius as MantineRadius),
         '--glass-bezel': responsive ? undefined : toPx(bezel as number | undefined),
         '--glass-frost': responsive ? undefined : toPx(frost as number | undefined),
-        // The frosted tier draws its edge and its fringe from these; the filter reads the props.
-        '--glass-refraction': refraction === undefined ? undefined : String(unit(refraction)),
-        '--glass-dispersion': dispersion === undefined ? undefined : String(unit(dispersion)),
         '--glass-tint': tint ? getThemeColor(tint, theme) : undefined,
         // Declared for the Styles API, set by the stylesheet or the user, never by a prop.
         '--glass-tint-opacity': undefined,
