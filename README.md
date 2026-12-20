@@ -1,6 +1,6 @@
 # Mantine Glass
 
-<img alt="Mantine Glass" src="./logo.jpeg" />
+<img alt="Mantine Glass" src="https://mantine-extensions.vercel.app/images/mantine-glass.jpeg" />
 
 <div align="center">
 
