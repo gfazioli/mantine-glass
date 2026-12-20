@@ -13,6 +13,10 @@
   --glass-tint-opacity: 0.3;
   --glass-rim-size: 1.5px;
   --glass-saturate: 1.2;
+  --glass-refraction: 0.6;
+  --glass-dispersion: 0.15;
+  --glass-fringe-warm: rgb(255 96 16);
+  --glass-fringe-cool: rgb(16 144 255);
 
   position: relative;
   isolation: isolate;
@@ -39,6 +43,8 @@
     --glass-rim-color-far: rgb(255 255 255 / 55%);
     --glass-edge: rgb(0 0 0 / 9%);
     --glass-inner: rgb(255 255 255 / 45%);
+    --glass-band: rgb(20 20 80 / 34%);
+    --glass-lip: rgb(255 255 255);
     --glass-glow: rgb(255 255 255 / 70%);
     --glass-glow-far: rgb(255 255 255 / 30%);
     --glass-shadow: 0 16px 36px rgb(0 0 30 / 16%), 0 2px 6px rgb(0 0 30 / 12%);
@@ -59,6 +65,8 @@
     --glass-rim-color-far: rgb(255 255 255 / 34%);
     --glass-edge: rgb(0 0 0 / 40%);
     --glass-inner: rgb(255 255 255 / 20%);
+    --glass-band: rgb(0 0 0 / 36%);
+    --glass-lip: rgb(255 255 255 / 90%);
     --glass-glow: rgb(255 255 255 / 38%);
     --glass-glow-far: rgb(255 255 255 / 14%);
     --glass-shadow: 0 16px 36px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 35%);
@@ -142,7 +150,7 @@
   box-shadow: var(--glass-lit);
 }
 
-/* specular={false}: no rim and no glow; the hairline stays. */
+/* specular false: no rim and no glow; the hairline stays. */
 .root:not([data-specular]) > .surface > .tint {
   --glass-glow: transparent;
   --glass-glow-far: transparent;
@@ -156,15 +164,97 @@
   );
 }
 
-/* The frosted tier has no bent edge, so it draws one: a soft band as wide as the bezel. */
+/* The frosted tier has no bent edge, so it draws one. Over the veil, a soft band as wide as the
+   bezel: whole from a refraction of 0.6 up, gone at 0. */
 .root[data-glass-mode='frosted'] > .surface > .tint {
   --glass-veil: var(--glass-veil-frosted);
+  --glass-depth: clamp(0, var(--glass-refraction), 1);
 
   box-shadow:
     var(--glass-lit),
-    inset 0 0 calc(var(--glass-bezel) * 0.7) calc(var(--glass-bezel) * -0.1) var(--glass-inner),
+    inset 0 0 calc(var(--glass-bezel) * 0.7) calc(var(--glass-bezel) * -0.1)
+      color-mix(
+        in srgb,
+        var(--glass-inner) calc(min(1, var(--glass-depth) / 0.6) * 100%),
+        transparent
+      ),
     inset 0 calc(var(--glass-bezel) * -0.5) calc(var(--glass-bezel) * 0.8)
-      calc(var(--glass-bezel) * -0.5) rgb(0 0 0 / 14%);
+      calc(var(--glass-bezel) * -0.5) rgb(0 0 0 / calc(var(--glass-depth) * 23.3%));
+}
+
+/* Under the veil, the lens: a darker band with a lip where it meets the flat centre, and the
+   dispersion as a colour fringe on that lip. It lives on the layer the light never restyles, so
+   a tracking light costs it nothing, and it is drawn for the light at rest. */
+@supports (width: 1cqmin) {
+  .root[data-glass-mode='frosted'] > .surface {
+    container-type: size;
+  }
+
+  .root[data-glass-mode='frosted'] > .surface > .refraction {
+    /* Never past a third of the short side, like the bent band: a label keeps a flat centre. */
+    --glass-band-size: min(var(--glass-bezel), calc(100cqmin / 3));
+    --glass-depth: clamp(0, var(--glass-refraction), 1);
+    --glass-lens: calc(var(--glass-depth) * var(--glass-depth) * var(--glass-depth));
+    --glass-band-blur: calc(var(--glass-band-size) * (0.45 - 0.33 * var(--glass-depth)));
+
+    box-shadow: inset 0 0 var(--glass-band-blur)
+      calc(var(--glass-band-size) - var(--glass-band-blur) / 2)
+      color-mix(in srgb, var(--glass-band) calc(var(--glass-lens) * 100%), transparent);
+  }
+
+  /* Two rings cut by a mask: the border sets where each starts, the padding how wide it is. */
+  .root[data-glass-mode='frosted'] > .surface > .refraction::before,
+  .root[data-glass-mode='frosted'] > .surface > .refraction::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 0 solid transparent;
+    border-radius: inherit;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0) padding-box;
+  }
+
+  /* The fringe, over the inner third of the band: warm toward the light and cool away from it,
+     each with a strip of the other colour beside it. */
+  .root[data-glass-mode='frosted'] > .surface > .refraction::before {
+    padding: calc(var(--glass-band-size) * 0.38);
+    border-width: calc(var(--glass-band-size) * 0.62);
+    background: conic-gradient(
+        from 320deg,
+        var(--glass-fringe-warm),
+        transparent 22%,
+        transparent 28%,
+        var(--glass-fringe-cool) 50%,
+        transparent 72%,
+        transparent 78%,
+        var(--glass-fringe-warm)
+      )
+      border-box;
+    box-shadow:
+      inset calc(var(--glass-band-size) * 0.12) calc(var(--glass-band-size) * 0.15) 0 0
+        var(--glass-fringe-cool),
+      inset calc(var(--glass-band-size) * -0.12) calc(var(--glass-band-size) * -0.15) 0 0
+        var(--glass-fringe-warm);
+    opacity: clamp(0, calc(var(--glass-dispersion) * var(--glass-depth) / 0.6), 1);
+    filter: blur(calc(var(--glass-band-size) * 0.1));
+  }
+
+  /* The lip: brightest on the side away from the light. */
+  .root[data-glass-mode='frosted'] > .surface > .refraction::after {
+    padding: 2px;
+    border-width: calc(var(--glass-band-size) - 2px);
+    background: conic-gradient(
+        from 320deg,
+        color-mix(in srgb, var(--glass-lip) 35%, transparent),
+        transparent 22%,
+        var(--glass-lip) 50%,
+        transparent 78%,
+        color-mix(in srgb, var(--glass-lip) 35%, transparent)
+      )
+      border-box;
+    opacity: calc(var(--glass-depth) * var(--glass-depth));
+  }
 }
 
 .root:where([data-glass-mode='frosted'][data-tinted]) {
@@ -264,6 +354,10 @@
 
   & > .surface > .tint {
     --glass-tint-layer: color-mix(in srgb, var(--mantine-color-body) 55%, transparent);
+  }
+
+  & > .surface > .refraction {
+    --glass-dispersion: 0;
   }
 }
 

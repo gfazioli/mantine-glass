@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { displacementMap, RIM_SHIFT } from './displacement';
+import { unit } from './GlassMediaVariables';
 import { useBackdropSupport } from './support';
 
 export interface UseGlassFilterOptions {
@@ -26,7 +27,6 @@ const channels = [
   '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0',
   '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0',
 ];
-const unit = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0);
 
 function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dispersion: number }) {
   const { url } = texture;
