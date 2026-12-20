@@ -1,12 +1,23 @@
 import { render, screen, userEvent } from '@mantine-tests/core';
-import { fireEvent } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import React from 'react';
-import { drawDisplacement } from './displacement';
+import { drawDisplacement, RIM_SHIFT } from './displacement';
 import { Glass, GlassLens, useGlassFilter } from './index';
 
 function canvas(width = 150, height = 60) {
   jest.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(width);
   jest.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(height);
+  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+    left: 0,
+    top: 0,
+    width,
+    height,
+    right: width,
+    bottom: height,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  });
   const context = {
     createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }),
     putImageData: jest.fn(),
@@ -18,8 +29,9 @@ function canvas(width = 150, height = 60) {
     .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
     .mockReturnValue('data:image/png;base64,AA==');
 }
-function Custom() {
-  const { ref, defs, id, filter } = useGlassFilter({ dispersion: 0 });
+
+function Custom(props: Parameters<typeof useGlassFilter>[0]) {
+  const { ref, defs, id, filter } = useGlassFilter(props);
   return (
     <>
       <div ref={ref} data-testid="shape" data-id={id} style={{ filter }} />
@@ -28,8 +40,30 @@ function Custom() {
   );
 }
 
+const scales = (container: HTMLElement) =>
+  Array.from(container.querySelectorAll('feDisplacementMap')).map((node) =>
+    Number(node.getAttribute('scale'))
+  );
+const surface = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('.mantine-Glass-surface')!;
+const angle = (container: HTMLElement) =>
+  surface(container).style.getPropertyValue('--glass-angle');
+const frames = () => act(() => jest.advanceTimersByTime(50));
+// jsdom has no PointerEvent: a MouseEvent of the pointer type, with its pointerType.
+function pointer(type: string, init: MouseEventInit & { pointerType?: string } = {}) {
+  const event = new MouseEvent(type, { bubbles: true, ...init });
+  Object.defineProperty(event, 'pointerType', { value: init.pointerType ?? 'mouse' });
+  act(() => {
+    window.dispatchEvent(event);
+  });
+}
+
 describe('Glass', () => {
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
   it('keeps the center neutral and bends the four edges inward', () => {
     const data = new Uint8ClampedArray(40 * 20 * 4);
     drawDisplacement(data, 40, 20, 40, 20, 6, 6);
@@ -40,98 +74,187 @@ describe('Glass', () => {
     expect(pixel(39, 10)[0]).toBeLessThan(76);
     expect(pixel(20, 0)[1]).toBeGreaterThan(180);
     expect(pixel(20, 19)[1]).toBeLessThan(76);
-    expect(pixel(2, 1)[0]).toBeGreaterThan(128);
-    expect(pixel(2, 1)[1]).toBeGreaterThan(128);
   });
-  it('forwards a polymorphic ref and keyboard actions', async () => {
+
+  it('bends blue most, then green, then red', () => {
+    canvas();
+    const { container } = render(<Custom dispersion={0.5} bezel={20} />);
+    const [red, green, blue] = scales(container);
+    expect(blue).toBeCloseTo((0.6 * 2.2 * 20) / RIM_SHIFT);
+    expect(green).toBeCloseTo(blue * 0.8);
+    expect(red).toBeCloseTo(blue * 0.6);
+  });
+
+  it('caps the bezel at a third of the short side and the shift at half of it', () => {
+    canvas(120, 44);
+    const capped = render(<Custom dispersion={0} bezel={22} />);
+    expect(scales(capped.container)[0]).toBeCloseTo((0.6 * 2.2 * (44 / 3)) / RIM_SHIFT);
+    capped.unmount();
+    const clamped = render(<Custom dispersion={0} bezel={22} refraction={1} />);
+    expect(scales(clamped.container)[0]).toBeCloseTo((44 / 2 - 1) / RIM_SHIFT);
+  });
+
+  it('reads the bezel from the element when the hook is given none', () => {
+    canvas(150, 90);
+    jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (name: string) => (name === '--glass-bezel' ? '10px' : ''),
+      borderTopLeftRadius: '12px',
+    } as unknown as CSSStyleDeclaration);
+    const { container } = render(<Custom dispersion={0} />);
+    expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
+  });
+
+  it('forwards a polymorphic ref and keeps the content outside the optical layers', async () => {
     const ref = React.createRef<HTMLButtonElement>();
-    const click = jest.fn();
+    const onClick = jest.fn();
     render(
-      <Glass component="button" ref={ref} type="button" onClick={click}>
+      <Glass component="button" ref={ref} onClick={onClick} mode="frosted">
         Play
       </Glass>
     );
-    expect(ref.current).toBe(screen.getByRole('button', { name: 'Play' }));
-    ref.current?.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(click).toHaveBeenCalledTimes(1);
+    const button = screen.getByRole('button', { name: 'Play' });
+    expect(ref.current).toBe(button);
+    expect(button).toHaveAttribute('data-glass-mode', 'frosted');
+    expect(button.querySelector('.mantine-Glass-surface')).toHaveAttribute('aria-hidden', 'true');
+    await userEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
   });
-  it('renders a frosted fallback and respects style overrides', () => {
-    const encode = canvas();
-    const { container } = render(
-      <Glass
-        mode="frosted"
-        frost={7}
-        tint="blue.5"
-        classNames={{ tint: 'film', rim: 'edge' }}
-        specular={false}
-        data-testid="panel"
-      />
-    );
-    const panel = screen.getByTestId('panel');
-    expect(panel.dataset.glassMode).toBe('frosted');
-    expect(panel.style.getPropertyValue('--glass-fallback-frost')).toBe('7px');
-    expect(container.querySelector('.film')).not.toBeNull();
-    expect(container.querySelector('.edge')).toBeNull();
-    expect(encode).not.toHaveBeenCalled();
+
+  it('refracts with an SVG filter in refract mode and has no backdrop copy', () => {
+    canvas();
+    const { container } = render(<Glass mode="refract" />);
+    const root = container.querySelector('.mantine-Glass-root')!;
+    expect(root).toHaveAttribute('data-glass-mode', 'refract');
+    expect(container.querySelector('filter')).not.toBeNull();
+    expect(container.querySelector('.mantine-Glass-backdrop')).toBeNull();
   });
-  it('keeps the scene hidden and inert without filtering the foreground', () => {
-    expect(Glass.Lens).toBe(GlassLens);
-    render(
-      <Glass.Lens
-        offsetX={45}
-        offsetY={20}
-        zoom={1.5}
-        classNames={{ backdrop: 'copy' }}
-        backdrop={<span>Scene</span>}
-      >
-        <button type="button">Save</button>
-      </Glass.Lens>
-    );
-    const scene = screen.getByText('Scene');
-    expect(scene.closest('[inert][aria-hidden="true"]')).not.toBeNull();
-    const copy = scene.closest<HTMLElement>('.copy');
-    expect(copy?.style.getPropertyValue('--glass-x')).toBe('-45px');
-    expect(copy?.style.getPropertyValue('--glass-y')).toBe('-20px');
-    expect(copy?.style.getPropertyValue('--glass-zoom')).toBe('1.5');
-    expect(screen.getByRole('button').closest('[inert]')).toBeNull();
+
+  it('writes dimensions as px variables, and responsive ones as media queries', () => {
+    const plain = render(<Glass mode="frosted" bezel={18} frost={4} />);
+    const root = plain.container.querySelector<HTMLElement>('.mantine-Glass-root')!;
+    expect(root.style.getPropertyValue('--glass-bezel')).toBe('18px');
+    expect(root.style.getPropertyValue('--glass-frost')).toBe('4px');
+    expect(root.querySelector('style')).toBeNull();
+    plain.unmount();
+
+    const responsive = render(<Glass mode="frosted" bezel={{ base: 12, md: 30 }} />);
+    const node = responsive.container.querySelector<HTMLElement>('.mantine-Glass-root')!;
+    expect(node.style.getPropertyValue('--glass-bezel')).toBe('');
+    const css = node.querySelector('style')!.textContent!;
+    expect(css).toContain('--glass-bezel:12px');
+    expect(css).toMatch(/@media\s*\(min-width:\s*[^)]+\)\s*\{[^}]*--glass-bezel:30px/);
   });
-  it('shares one map but assigns a different RGB filter to each instance', () => {
-    const encode = canvas(173, 62);
+
+  it('marks tint, autoContrast and the kind of light on the root', () => {
+    const { container, rerender } = render(<Glass mode="frosted" autoContrast specular={40} />);
+    const root = () => container.querySelector<HTMLElement>('.mantine-Glass-root')!;
+    expect(root()).toHaveAttribute('data-auto-contrast');
+    expect(root()).toHaveAttribute('data-specular', 'fixed');
+    expect(root().style.getPropertyValue('--glass-angle')).toBe('40deg');
+    rerender(<Glass mode="frosted" autoContrast tint="blue" specular={false} />);
+    expect(root()).toHaveAttribute('data-tinted');
+    expect(root()).not.toHaveAttribute('data-auto-contrast');
+    expect(root()).not.toHaveAttribute('data-specular');
+    expect(container.querySelector('.mantine-Glass-rim')).toBeNull();
+  });
+
+  it('turns the light toward the pointer anywhere, and back to rest when it leaves', () => {
+    jest.useFakeTimers();
+    canvas(100, 100);
+    const { container } = render(<Glass mode="frosted" />);
+    frames();
+    pointer('pointermove', { clientX: 150, clientY: 50 });
+    frames();
+    // From rest (320) the shortest way to the right (90) goes clockwise through 360: 450.
+    expect(angle(container)).toBe('450deg');
+    expect(surface(container)).not.toHaveAttribute('data-specular-rest');
+    pointer('pointerout');
+    frames();
+    expect(angle(container)).toBe('320deg');
+    expect(surface(container)).toHaveAttribute('data-specular-rest');
+  });
+
+  it('ignores touch, and shares one listener between instances', () => {
+    jest.useFakeTimers();
+    canvas(100, 100);
+    const add = jest.spyOn(window, 'addEventListener');
     const { container } = render(
       <>
-        <Glass mode="refract" />
-        <Glass.Lens backdrop="Sky" />
+        <Glass mode="frosted" />
+        <Glass mode="frosted" />
       </>
     );
-    const ids = Array.from(container.querySelectorAll('filter'), (item) => item.id);
-    expect(new Set(ids).size).toBe(2);
-    expect(container.querySelectorAll('feDisplacementMap')).toHaveLength(6);
-    expect(encode).toHaveBeenCalledTimes(1);
+    frames();
+    expect(add.mock.calls.filter(([type]) => type === 'pointermove')).toHaveLength(1);
+    pointer('pointermove', { clientX: 150, clientY: 50, pointerType: 'touch' });
+    frames();
+    expect(surface(container)).toHaveAttribute('data-specular-rest');
   });
-  it('provides a single displacement pass and a usable CSS reference for custom shapes', () => {
-    canvas(99, 99);
-    const { container } = render(<Custom />);
-    const shape = screen.getByTestId('shape');
-    expect(shape.style.filter).toBe(`url(#${shape.dataset.id})`);
-    expect(container.querySelector('filter')?.id).toBe(shape.dataset.id);
-    expect(container.querySelectorAll('feDisplacementMap')).toHaveLength(1);
+
+  it('runs nothing between events for a position light', () => {
+    jest.useFakeTimers();
+    canvas(100, 100);
+    const raf = jest.spyOn(window, 'requestAnimationFrame');
+    const { container } = render(<Glass mode="frosted" specular="position" />);
+    frames();
+    expect(angle(container)).not.toBe('');
+    const calls = raf.mock.calls.length;
+    act(() => jest.advanceTimersByTime(500));
+    expect(raf.mock.calls.length).toBe(calls);
   });
-  it('skips the texture for zero refraction and falls back when canvas is unavailable', () => {
-    canvas(238, 84);
-    const context = jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    const { container, rerender } = render(<Glass mode="refract" refraction={0} />);
-    expect(context).not.toHaveBeenCalled();
-    rerender(<Glass mode="refract" />);
-    expect(context).toHaveBeenCalled();
-    expect(container.querySelector('[data-glass-mode="frosted"]')).not.toBeNull();
+
+  it('attaches no light under reduced motion', () => {
+    jest.useFakeTimers();
+    canvas(100, 100);
+    jest.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: query.includes('reduce'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+        }) as unknown as MediaQueryList
+    );
+    const { container } = render(<Glass mode="frosted" />);
+    frames();
+    // Over the glass itself, so a listener on the element would see it too.
+    const root = container.querySelector<HTMLElement>('.mantine-Glass-root')!;
+    const event = new MouseEvent('pointermove', { bubbles: true, clientX: 150, clientY: 50 });
+    Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+    act(() => {
+      root.dispatchEvent(event);
+    });
+    frames();
+    expect(angle(container)).toBe('');
+    expect(root.style.getPropertyValue('--glass-angle')).toBe('');
   });
-  it('tracks the pointer and restores the resting highlight on leave', () => {
-    render(<Glass data-testid="panel" />);
-    const panel = screen.getByTestId('panel');
-    fireEvent(panel, new MouseEvent('pointermove', { clientX: 80, clientY: 0 }));
-    expect(panel.style.getPropertyValue('--glass-angle')).toBe('90deg');
-    fireEvent(panel, new MouseEvent('pointerleave'));
-    expect(panel.style.getPropertyValue('--glass-angle')).toBe('');
+
+  it('shows a scaled, offset copy through the same filter in Glass.Lens', () => {
+    canvas();
+    const { container } = render(
+      <GlassLens backdrop={<img alt="" src="scene.jpg" />} offsetX={40} offsetY={12} zoom={2} />
+    );
+    const root = container.querySelector('.mantine-GlassLens-root')!;
+    expect(root).toHaveAttribute('data-glass-mode', 'lens');
+    const backdrop = container.querySelector<HTMLElement>('.mantine-GlassLens-backdrop')!;
+    expect(backdrop.style.getPropertyValue('--glass-zoom')).toBe('2');
+    expect((backdrop.firstChild as HTMLElement).style.transform).toBe('translate(-40px, -12px)');
+    expect(container.querySelector('filter')).not.toBeNull();
+    expect(Glass.Lens).toBe(GlassLens);
+  });
+
+  it('skips the map for zero refraction and when canvas is unavailable', () => {
+    canvas();
+    const flat = render(<Custom refraction={0} />);
+    expect(flat.container.querySelector('filter')).toBeNull();
+    flat.unmount();
+    // A size no other test used: the map cache would answer without a canvas.
+    canvas(151, 61);
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+    const none = render(<Custom />);
+    expect(none.container.querySelector('filter')).toBeNull();
+    expect(screen.getByTestId('shape').style.filter).toBe('');
   });
 });

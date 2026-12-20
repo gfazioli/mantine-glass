@@ -10,9 +10,10 @@ import {
 import classes from './Glass.module.css';
 
 export interface GlassProps extends GlassBaseProps, StylesApiProps<GlassFactory> {
-  /** Choose automatic enhancement, force the SVG backdrop filter or use only blur. @default auto */
+  /** `auto` refracts where the engine can (Chromium) and frosts elsewhere; `frosted` always frosts, for large panes or a backdrop that animates; `refract` skips detection, for tests. @default auto */
   mode?: 'auto' | 'refract' | 'frosted';
 }
+
 export type GlassFactory = PolymorphicFactory<{
   props: GlassProps;
   defaultComponent: 'div';
@@ -21,6 +22,7 @@ export type GlassFactory = PolymorphicFactory<{
   vars: GlassCssVariables;
   staticComponents: { Lens: typeof GlassLens };
 }>;
+
 export const Glass = polymorphicFactory<GlassFactory>((props) => <GlassSurface {...props} />);
 Glass.classes = classes;
 Glass.displayName = 'Glass';

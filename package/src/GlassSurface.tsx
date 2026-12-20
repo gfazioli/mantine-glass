@@ -1,101 +1,106 @@
 import {
   Box,
   createVarsResolver,
+  getAutoContrastValue,
   getRadius,
   getThemeColor,
   useProps,
+  useRandomClassName,
+  useMantineTheme,
   useStyles,
   type BoxProps,
   type MantineColor,
   type MantineRadius,
+  type StyleProp,
 } from '@mantine/core';
-import { useMergedRef } from '@mantine/hooks';
+import { useMergedRef, useReducedMotion } from '@mantine/hooks';
 import React, { useEffect, useState } from 'react';
 import type { GlassFactory, GlassProps } from './Glass';
 import type { GlassLensProps } from './GlassLens';
-import { useGlassFilter, type GlassOptics } from './use-glass-filter';
+import { GlassMediaVariables, isResponsive, toPx } from './GlassMediaVariables';
+import { useGlassFilter } from './use-glass-filter';
+import { useGlassLight } from './use-glass-light';
 import classes from './Glass.module.css';
 
-export type GlassStylesNames = 'root' | 'surface' | 'filter' | 'backdrop' | 'tint' | 'rim';
+export type GlassStylesNames = 'root' | 'surface' | 'refraction' | 'backdrop' | 'tint' | 'rim';
 export type GlassCssVariables = {
-  root: '--glass-radius' | '--glass-tint' | '--glass-frost' | '--glass-fallback-frost';
+  root:
+    | '--glass-radius'
+    | '--glass-bezel'
+    | '--glass-frost'
+    | '--glass-tint'
+    | '--glass-tint-opacity'
+    | '--glass-angle'
+    | '--glass-rim-size'
+    | '--glass-shadow'
+    | '--glass-color';
 };
-export type GlassSpecular = 'pointer' | 'position' | 'static' | false;
-export interface GlassBaseProps extends BoxProps, GlassOptics {
-  /** Content displayed above the optical layers. */
-  children?: React.ReactNode;
-  /** Mantine radius token or CSS radius. @default xl */
-  radius?: MantineRadius;
-  /** Blur in CSS pixels. Defaults to zero with refraction, 12 in frosted mode. */
-  frost?: number;
-  /** Tint color, resolved against the Mantine theme and mixed with transparency. */
-  tint?: MantineColor;
-  /** Direction of the rim highlight. Set false to hide it. @default pointer */
-  specular?: GlassSpecular;
-}
-const varsResolver = createVarsResolver<GlassFactory>((theme, { radius, tint, frost }) => ({
-  root: {
-    '--glass-radius': getRadius(radius),
-    '--glass-tint': tint ? getThemeColor(tint, theme) : undefined,
-    '--glass-frost': `${Math.max(0, frost ?? 0)}px`,
-    '--glass-fallback-frost': `${Math.max(0, frost ?? 12)}px`,
-  },
-}));
+/** The pointer, a lamp above the page (the element's position), a fixed angle in degrees, or no light. */
+export type GlassSpecular = 'pointer' | 'position' | number | false;
 
-// CSS.supports alone also succeeds on engines which parse but ignore SVG backdrop filters.
-function useBackdropSupport(auto: boolean) {
+export interface GlassBaseProps extends BoxProps {
+  /** Content displayed on the glass, as direct children of the root */
+  children?: React.ReactNode;
+  /** Corner radius: a theme key or any CSS length, responsive. @default xl */
+  radius?: StyleProp<MantineRadius>;
+  /** Width in px of the band, from the edge inward, where the surface bends; at most a third of the short side, responsive. @default 22 */
+  bezel?: StyleProp<number>;
+  /** How far the bezel bends what is behind it, from 0 (flat) to 1. @default 0.6 */
+  refraction?: number;
+  /** Colour fringe in the bezel, from 0 (none, and a single displacement pass) to 1. @default 0.15 */
+  dispersion?: number;
+  /** Blur of what is behind, in px, responsive; the frosted tier adds 10 px. @default 2 */
+  frost?: StyleProp<number>;
+  /** Colour laid over the glass at 30% (42% in the frosted tier); without it, a neutral veil of the color scheme. It does not change the text colour */
+  tint?: MantineColor;
+  /** Where the rim light comes from: `pointer`, `position` (a lamp above the page, so the light turns as the element scrolls), a fixed angle in degrees (0 is up, clockwise), or `false` for no light. @default pointer */
+  specular?: GlassSpecular;
+  /** Raises the neutral veil so the color scheme's text keeps 4.5:1 over any backdrop; no effect with `tint`. @default theme.autoContrast */
+  autoContrast?: boolean;
+}
+
+export const glassDefaultProps = {
+  radius: 'xl',
+  bezel: 22,
+  refraction: 0.6,
+  dispersion: 0.15,
+  frost: 2,
+  specular: 'pointer',
+} as const;
+
+const varsResolver = createVarsResolver<GlassFactory>(
+  (theme, { radius, bezel, frost, tint, specular }) => {
+    // Responsive dimensions belong to GlassMediaVariables, which inline styles would override.
+    const responsive = isResponsive({ radius, bezel, frost });
+    return {
+      root: {
+        '--glass-radius':
+          responsive || radius === undefined ? undefined : getRadius(radius as MantineRadius),
+        '--glass-bezel': responsive ? undefined : toPx(bezel as number | undefined),
+        '--glass-frost': responsive ? undefined : toPx(frost as number | undefined),
+        '--glass-tint': tint ? getThemeColor(tint, theme) : undefined,
+        '--glass-tint-opacity': undefined,
+        '--glass-angle':
+          typeof specular === 'number' && Number.isFinite(specular) ? `${specular}deg` : undefined,
+        '--glass-rim-size': undefined,
+        '--glass-shadow': undefined,
+        '--glass-color': undefined,
+      },
+    };
+  }
+);
+
+// CSS.supports alone also succeeds in engines that parse an SVG backdrop filter and ignore it.
+function useBackdropSupport(check: boolean) {
   const [supported, setSupported] = useState(false);
   useEffect(() => {
-    if (auto) {
+    if (check) {
       setSupported(
         'chrome' in window && !!window.CSS?.supports?.('backdrop-filter', 'url(#glass)')
       );
     }
-  }, [auto]);
+  }, [check]);
   return supported;
-}
-
-function useHighlight(specular: GlassSpecular, node: HTMLElement | null) {
-  useEffect(() => {
-    if (!node || specular === false || specular === 'static') return undefined;
-    let frame = 0;
-    const property = '--glass-angle';
-    const clear = () => node.style.removeProperty(property);
-    const point = (x: number, y: number) => {
-      const rect = node.getBoundingClientRect();
-      const dx = x - rect.left - rect.width / 2;
-      const dy = y - rect.top - rect.height / 2;
-      const angle = `${Math.round((Math.atan2(dy, dx) * 180) / Math.PI) + 90}deg`;
-      if (node.style.getPropertyValue(property) !== angle) node.style.setProperty(property, angle);
-    };
-    function move(event: PointerEvent) {
-      point(event.clientX, event.clientY);
-    }
-    function track() {
-      point(window.innerWidth * 0.25, 0);
-      frame = requestAnimationFrame(track);
-    }
-    const visibility =
-      specular === 'position' && typeof IntersectionObserver !== 'undefined'
-        ? new IntersectionObserver(([entry]) => {
-            cancelAnimationFrame(frame);
-            if (entry.isIntersecting) track();
-          })
-        : null;
-    if (visibility) visibility.observe(node);
-    else if (specular === 'position') track();
-    else {
-      node.addEventListener('pointermove', move);
-      node.addEventListener('pointerleave', clear);
-    }
-    return () => {
-      cancelAnimationFrame(frame);
-      visibility?.disconnect();
-      node.removeEventListener('pointermove', move);
-      node.removeEventListener('pointerleave', clear);
-      clear();
-    };
-  }, [node, specular]);
 }
 
 type SurfaceProps = GlassProps &
@@ -103,20 +108,23 @@ type SurfaceProps = GlassProps &
     lens?: boolean;
     ref?: React.Ref<HTMLElement>;
   };
+
+/** The shared body of Glass and Glass.Lens. */
 export function GlassSurface(input: SurfaceProps) {
   const name = input.lens ? 'GlassLens' : 'Glass';
-  const props = useProps(name, { radius: 'xl', specular: 'pointer', mode: 'auto' } as const, input);
+  const props = useProps(name, { ...glassDefaultProps, mode: 'auto' } as const, input);
   const {
     lens,
     ref,
     children,
+    radius,
     bezel,
     refraction,
     dispersion,
-    radius,
     frost,
     tint,
     specular,
+    autoContrast,
     mode,
     backdrop,
     offsetX = 0,
@@ -132,11 +140,14 @@ export function GlassSurface(input: SurfaceProps) {
     mod,
     ...others
   } = props;
+  const theme = useMantineTheme();
+  const responsive = isResponsive({ radius, bezel, frost });
+  const scope = useRandomClassName();
   const getStyles = useStyles<GlassFactory>({
     name,
     props,
     classes,
-    className,
+    className: [className, responsive ? scope : undefined].filter(Boolean).join(' ') || undefined,
     classNames,
     style,
     styles,
@@ -145,46 +156,65 @@ export function GlassSurface(input: SurfaceProps) {
     attributes,
     varsResolver,
   });
-  const [node, setNode] = useState<HTMLElement | null>(null);
-  const mergedRef = useMergedRef(ref, setNode);
-  useHighlight(specular, node);
+  const reduceMotion = useReducedMotion() ?? false;
   const supported = useBackdropSupport(!lens && mode === 'auto');
   const optics = useGlassFilter<HTMLSpanElement>({
-    bezel,
     refraction,
     dispersion,
-    radius: getRadius(radius),
+    // Read from the element's CSS, which knows the breakpoint; the key rebuilds the map on change.
+    radius: JSON.stringify([radius, bezel]),
     enabled: !unstyled && (lens || mode === 'refract' || (mode === 'auto' && supported)),
   });
-  const type = lens ? 'lens' : optics.filter ? 'refract' : 'frosted';
+  const [surface, setSurface] = useState<HTMLSpanElement | null>(null);
+  const surfaceRef = useMergedRef(optics.ref, setSurface);
+  useGlassLight(surface, specular, reduceMotion);
+  const tinted = !!tint;
+  const light = specular === false ? undefined : typeof specular === 'number' ? 'fixed' : specular;
+  const tier = lens ? 'lens' : optics.filter ? 'refract' : 'frosted';
   return (
     <Box
-      {...getStyles('root')}
+      {...getStyles('root', { focusable: true })}
       {...others}
-      ref={mergedRef}
-      mod={[{ 'glass-mode': type, specular }, mod]}
+      ref={ref as React.Ref<HTMLDivElement>}
+      mod={[
+        {
+          'glass-mode': tier,
+          tinted,
+          specular: light,
+          'auto-contrast': !tinted && getAutoContrastValue(autoContrast, theme),
+        },
+        mod,
+      ]}
     >
+      {responsive && (
+        <GlassMediaVariables selector={`.${scope}`} radius={radius} bezel={bezel} frost={frost} />
+      )}
       {optics.defs}
       <Box
         component="span"
         {...getStyles('surface')}
-        ref={optics.ref}
+        ref={surfaceRef}
         aria-hidden="true"
         inert
         __vars={{ '--glass-filter': optics.filter }}
       >
-        <span {...getStyles('filter')}>
+        <span {...getStyles('refraction')}>
           {lens && (
             <Box
               component="span"
               {...getStyles('backdrop')}
-              __vars={{
-                '--glass-x': `${-offsetX}px`,
-                '--glass-y': `${-offsetY}px`,
-                '--glass-zoom': String(Math.max(0.01, zoom)),
-              }}
+              __vars={{ '--glass-zoom': String(Math.max(0.01, zoom)) }}
             >
-              {backdrop}
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  transform: `translate(${-offsetX}px, ${-offsetY}px)`,
+                }}
+              >
+                {backdrop}
+              </span>
             </Box>
           )}
         </span>

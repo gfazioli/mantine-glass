@@ -1,6 +1,5 @@
 import { polymorphicFactory, type PolymorphicFactory, type StylesApiProps } from '@mantine/core';
 import React from 'react';
-import type { GlassFactory } from './Glass';
 import {
   GlassSurface,
   type GlassBaseProps,
@@ -9,16 +8,17 @@ import {
 } from './GlassSurface';
 import classes from './Glass.module.css';
 
-export interface GlassLensProps extends GlassBaseProps, StylesApiProps<GlassFactory> {
-  /** Decorative copy of the scene. Use a non-interactive image or markup without duplicate IDs. */
+export interface GlassLensProps extends GlassBaseProps, StylesApiProps<GlassLensFactory> {
+  /** A decorative copy of the scene behind the lens, at the scene's size: an image, or markup without ids or controls */
   backdrop: React.ReactNode;
-  /** Horizontal sample offset in pixels, e.g. the lens left position within the scene. */
+  /** Where the lens sits in the scene, horizontally, in px. @default 0 */
   offsetX?: number;
-  /** Vertical sample offset in pixels, e.g. the lens top position within the scene. */
+  /** Where the lens sits in the scene, vertically, in px. @default 0 */
   offsetY?: number;
-  /** Scale of the sampled scene around the lens center. @default 1 */
+  /** Magnification around the lens centre: 1 is life size, 2 a 2× magnifier. @default 1 */
   zoom?: number;
 }
+
 export type GlassLensFactory = PolymorphicFactory<{
   props: GlassLensProps;
   defaultComponent: 'div';
@@ -26,8 +26,9 @@ export type GlassLensFactory = PolymorphicFactory<{
   stylesNames: GlassStylesNames;
   vars: GlassCssVariables;
 }>;
+
 export const GlassLens = polymorphicFactory<GlassLensFactory>((props) => (
-  <GlassSurface {...props} lens />
+  <GlassSurface {...(props as React.ComponentProps<typeof GlassSurface>)} lens />
 ));
 GlassLens.classes = classes;
 GlassLens.displayName = 'GlassLens';
