@@ -1,36 +1,56 @@
-import type { GlassFactory } from '@gfazioli/mantine-glass';
+import type { GlassFactory, GlassLensFactory } from '@gfazioli/mantine-glass';
 import type { StylesApiData } from '../components/styles-api.types';
 
-const Glass: StylesApiData<GlassFactory> = {
-  selectors: {
-    root: 'Polymorphic container',
-    surface: 'Rounded optical layers behind the content',
-    filter: 'Live backdrop or lens filter',
-    backdrop: 'Translated and scaled scene (Lens only)',
-    tint: 'Translucent fill and inner shadows',
-    rim: 'Directional edge highlight',
-  },
-  vars: {
-    root: {
-      '--glass-radius': 'Corner radius',
-      '--glass-frost': 'Blur on a refracted surface',
-      '--glass-fallback-frost': 'Blur when live refraction is unavailable',
-      '--glass-tint': 'Theme color mixed into the surface',
-    },
-  },
-  modifiers: [
-    {
-      modifier: 'data-glass-mode',
-      selector: 'root',
-      value: 'refract | frosted | lens',
-      condition: 'Resolved rendering mode',
-    },
-    {
-      modifier: 'data-specular',
-      selector: 'root',
-      value: 'pointer | position | static',
-      condition: 'When rim light is enabled',
-    },
-  ],
+const selectors = {
+  root: 'The polymorphic element: radius, shadow and content colour; children are its direct children',
+  surface: 'The optical layers behind the content, aria-hidden and inert',
+  refraction: 'Carries the backdrop filter (Glass) or the filter on the copy (Glass.Lens)',
+  backdrop: 'The copy of the scene, scaled around the lens centre (Glass.Lens only)',
+  tint: 'The veil or tint, the sheen, the hairline and the glow that faces the light',
+  rim: 'The ring of light; not rendered when specular is false',
 };
-export const STYLES_API_DATA = { Glass, GlassLens: Glass };
+
+const vars = {
+  root: {
+    '--glass-radius': 'Corner radius, from the radius prop',
+    '--glass-bezel': 'Width of the bending band in px, from the bezel prop',
+    '--glass-frost': 'Blur in px, from the frost prop; the frosted tier adds 10px',
+    '--glass-tint': 'Tint colour, from the tint prop',
+    '--glass-tint-opacity': 'How much of the tint covers the glass: 0.3, 0.42 in the frosted tier',
+    '--glass-angle': 'Direction of the light, 0deg is up; set by the light or a number specular',
+    '--glass-rim-size': 'Thickness of the ring of light: 1.5px',
+    '--glass-shadow': 'Drop shadow, one value per color scheme',
+    '--glass-color': 'Content colour: the color scheme text colour',
+  },
+};
+
+const modifiers: StylesApiData<GlassFactory>['modifiers'] = [
+  {
+    modifier: 'data-glass-mode',
+    selector: 'root',
+    value: 'refract | frosted | lens',
+    condition: 'The tier in use: refraction (Chromium), the frosted fallback, or Glass.Lens',
+  },
+  {
+    modifier: 'data-specular',
+    selector: 'root',
+    value: 'pointer | position | fixed',
+    condition: 'Where the light comes from; absent when specular is false',
+  },
+  { modifier: 'data-tinted', selector: 'root', condition: 'The tint prop is set' },
+  {
+    modifier: 'data-auto-contrast',
+    selector: 'root',
+    condition: 'autoContrast raises the veil (no tint)',
+  },
+  {
+    modifier: 'data-specular-rest',
+    selector: 'surface',
+    condition: 'The light is easing back to rest',
+  },
+];
+
+const Glass: StylesApiData<GlassFactory> = { selectors, vars, modifiers };
+const GlassLens: StylesApiData<GlassLensFactory> = { selectors, vars, modifiers };
+
+export const STYLES_API_DATA = { Glass, GlassLens };
