@@ -1,13 +1,13 @@
-# Mantine Led Component
+# Mantine Glass Component
 
-<img alt="Mantine Led" src="https://github.com/gfazioli/mantine-led/blob/master/logo.jpeg" />
+<img alt="Mantine Glass" src="./logo.jpeg" />
 
 <div align="center">
 
-  [![NPM version](https://img.shields.io/npm/v/%40gfazioli%2Fmantine-led?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-led)
-  [![NPM Downloads](https://img.shields.io/npm/dm/%40gfazioli%2Fmantine-led?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-led)
-  [![NPM Downloads](https://img.shields.io/npm/dy/%40gfazioli%2Fmantine-led?style=for-the-badge&label=%20&color=f90)](https://www.npmjs.com/package/@gfazioli/mantine-led)
-  ![NPM License](https://img.shields.io/npm/l/%40gfazioli%2Fmantine-led?style=for-the-badge)
+  [![NPM version](https://img.shields.io/npm/v/%40gfazioli%2Fmantine-liquid-glass?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-liquid-glass)
+  [![NPM Downloads](https://img.shields.io/npm/dm/%40gfazioli%2Fmantine-liquid-glass?style=for-the-badge)](https://www.npmjs.com/package/@gfazioli/mantine-liquid-glass)
+  [![NPM Downloads](https://img.shields.io/npm/dy/%40gfazioli%2Fmantine-liquid-glass?style=for-the-badge&label=%20&color=f90)](https://www.npmjs.com/package/@gfazioli/mantine-liquid-glass)
+  ![NPM License](https://img.shields.io/npm/l/%40gfazioli%2Fmantine-liquid-glass?style=for-the-badge)
 
 ---
 
@@ -17,71 +17,39 @@
 
 ## Overview
 
-This component is created on top of the [Mantine](https://mantine.dev/) library.
-
-The [Mantine Led](https://gfazioli.github.io/mantine-led/) component is a highly customizable LED indicator for React applications built with Mantine. It provides visual feedback for status indicators, notifications, and interactive elements with support for various colors, sizes, animations, and states.
+Glass is a polymorphic Mantine surface for floating controls, headers and image lenses. Its rounded edge bends the backdrop while the foreground stays sharp.
 
 ## Features
 
-- 🎨 **Theme Integration**: Full Mantine theme support with all theme colors
-- 📐 **Flexible Sizing**: Supports all Mantine sizes plus custom values
-- ✨ **Rich Animations**: Multiple animation types (pulse, flash, breathe, blink, glow)
-- 🎭 **Visual Variants**: Flat and 3D rendering styles
-- 🏷️ **Label Support**: Optional labels with configurable positioning
-- 🎛️ **Controlled State**: Full control over the LED on/off state
-- ♿ **Accessibility**: Follows WAI-ARIA best practices
-- 🎨 **Styles API**: Extensive styling customization support
-- 📦 **TypeScript**: Full type safety out of the box
-
-> [!note]
->
-> → [Demo and Documentation](https://gfazioli.github.io/mantine-led/) → [Youtube Video](https://www.youtube.com/playlist?list=PL85tTROKkZrWyqCcmNCdWajpx05-cTal4) → [More Mantine Components](https://mantine-extensions.vercel.app/)
+* Live SVG backdrop refraction on supported Chromium browsers, with a frosted fallback.
+* `Glass.Lens` for a known scene, with sample offsets and centered zoom.
+* Adjustable bezel, RGB dispersion, frost, theme tint and pointer or position highlights.
+* `useGlassFilter` for custom shapes. Bounded geometry cache, no new runtime dependencies.
 
 ## Installation
 
-```sh
-npm install @gfazioli/mantine-led
-```
-or 
-
-```sh
-yarn add @gfazioli/mantine-led
+```bash
+npm install @gfazioli/mantine-liquid-glass
 ```
 
-After installation import package styles at the root of your application:
+Import the CSS after Mantine core and use Glass inside a MantineProvider:
 
 ```tsx
-import '@gfazioli/mantine-led/styles.css';
-```
+import '@mantine/core/styles.css';
+import '@gfazioli/mantine-liquid-glass/styles.css';
+import { Glass } from '@gfazioli/mantine-liquid-glass';
 
-## Usage
-
-```tsx
-import { Led } from '@gfazioli/mantine-led';
-
-function Demo() {
-  return  <Led />;
+export function Toolbar() {
+  return (
+    <Glass component="nav" aria-label="Library" p="md" radius="xl" bezel={22}>
+      <a href="/albums">Albums</a>
+    </Glass>
+  );
 }
 ```
 
-## Sponsor
+## Documentation
 
-<div align="center">
+[Examples and API guide](docs/docs.mdx) · [Interactive gallery source](docs/demos/Gallery.tsx)
 
-[<kbd> <br/> ❤️ If this component has been useful to you or your team, please consider becoming a sponsor <br/> </kbd>](https://github.com/sponsors/gfazioli?o=esc)
-
-</div>
-
-Your support helps me:
-
-- Keep the project actively maintained with timely bug fixes and security updates	
-- Add new features, improve performance, and refine the developer experience	
-- Expand test coverage and documentation for smoother adoption	
-- Ensure long‑term sustainability without relying on ad hoc free time	
-- Prioritize community requests and roadmap items that matter most
-
-Open source thrives when those who benefit can give back—even a small monthly contribution makes a real difference. Sponsorships help cover maintenance time, infrastructure, and the countless invisible tasks that keep a project healthy.
-
-Your help truly matters.
-
-💚 [Become a sponsor](https://github.com/sponsors/gfazioli?o=esc) today and help me keep this project reliable, up‑to‑date, and growing for everyone.
+For local development run `yarn install`, `yarn build`, `yarn docgen` and `yarn dev`. Run `yarn test` for type checks, lint and Jest.

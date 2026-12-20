@@ -1,83 +1,86 @@
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
 
+## Try the glass
+
+Drag between the toolbar icons or grab the rim of the round button to move it across a letter. Watch the letter bend at the edge while the center stays sharp. Click an icon to select it or the plus button to advance. Use the arrow keys to move a focused control, or Shift + arrows for larger steps.
+
+<demos.Gallery />
+
+**Lens** filters a copy of this scene. **Live · auto** samples the actual page on supported Chromium browsers and uses frosted glass elsewhere. **Frosted** lets you compare the blur without refraction. Pause the scene to inspect the same edge in each mode. If the browser cannot paint backdrop blur, the tint and highlights remain visible. Choose Lens for predictable distortion over a known scene.
+
 ## Installation
 
-<InstallScript packages="@gfazioli/mantine-led" />
+<InstallScript packages="@gfazioli/mantine-liquid-glass" />
 
-After installation import package styles at the root of your application:
-
-```tsx
-import '@gfazioli/mantine-led/styles.css';
-```
-
-You can import styles within a layer `@layer mantine-led` by importing `@gfazioli/mantine-led/styles.layer.css` file.
+Import the stylesheet after Mantine core. For cascade layers, replace `styles.css` in the second import with `styles.layer.css`.
 
 ```tsx
-import '@gfazioli/mantine-led/styles.layer.css';
+import '@mantine/core/styles.css';
+import '@gfazioli/mantine-liquid-glass/styles.css';
 ```
 
-## Usage
+## Live backdrop
 
-Explore all available props and see the component in action:
+Glass renders a div by default. Change `component` to render a button or link with native attributes and ref forwarding. The content stays outside the filter, so text and controls remain sharp.
+
+<Demo data={demos.button} />
+
+`mode="auto"` starts frosted during server rendering. After hydration it tries SVG backdrop filtering in Chromium. Force `mode="frosted"` to avoid canvas work, or use `mode="refract"` to test another browser. A browser may accept SVG backdrop syntax without applying it. Inspect `data-glass-mode` for the selected path, not as proof of pixel support.
+
+## Optics
 
 <Demo data={demos.configurator} />
 
-{/* Once the component's Mantine Extensions Tutorial is public on YouTube, it goes here, after
-Usage: import { Tutorial } from './components/Tutorial/Tutorial', then a "## Video tutorial"
-heading and <Tutorial n id title summary version seconds published />, its values copied from the
-hub's components/tutorials/tutorials.ts. The README gets a "## Video tutorial" section too. */}
+* `bezel` sets the width of the bent edge in pixels. It is capped at half the shortest side.
+* `refraction` controls how far the edge samples inward. Set it or the bezel to zero to skip the map.
+* `dispersion` separates RGB samples. Zero uses one displacement pass instead of three.
+* `frost` is the blur in pixels, normally zero with refraction and 12 for the fallback. `tint` accepts Mantine colors or CSS colors.
+* `specular` follows the pointer by default. Use `position` on moving surfaces, `static` for a fixed angle, or `false` to remove the rim.
 
-## Controlled
+## Known backdrop
 
-The Led component is fully controlled through the `value` prop. Here's an example of controlling the LED state:
+`Glass.Lens` uses an ordinary SVG filter on a decorative copy, without relying on SVG support in backdrop-filter. The lens samples from `offsetX` and `offsetY` relative to the scene origin. The copy must have the same dimensions as the scene, even if the lens is smaller. `zoom` scales around the lens center.
 
-<Demo data={demos.controlled} />
+```tsx
+import { Glass } from '@gfazioli/mantine-liquid-glass';
 
-## Colors
+function Magnifier() {
+  const scene = <img src="/landscape.jpg" alt="" width={320} height={200} />;
+  return (
+    <div style={{ position: 'relative', width: 320, height: 200 }}>
+      {scene}
+      <Glass.Lens
+        pos="absolute" left={80} top={40} w={120} h={120} radius={60}
+        offsetX={80} offsetY={40} zoom={1.5} backdrop={scene}
+      />
+    </div>
+  );
+}
+```
 
-The Led component supports all Mantine theme colors. Use the `color` prop to set the LED color:
+Keep the copy non-interactive and avoid duplicate IDs. It is inert and hidden from assistive technology. Keep meaningful descriptions and actions in the original scene or in the children of Glass.
 
-<Demo data={demos.colors} />
+## Custom filters
 
-## Animations
+`useGlassFilter` returns a unique `id`, measurement `ref`, SVG `defs` and a ready-to-use CSS `filter`. Render the definitions once. Apply the filter to the pixels you want to distort, not to the foreground controls. Pass `enabled: false` to suspend measurement.
 
-Add visual feedback with built-in animations. The component supports multiple animation types:
+```tsx
+import { useGlassFilter } from '@gfazioli/mantine-liquid-glass';
 
-- **pulse**: Smooth pulsing effect (default)
-- **flash**: Quick flashing
-- **breathe**: Slow breathing effect
-- **blink**: Regular blinking
-- **glow**: Glowing effect with increased intensity
+function CustomLens() {
+  const { ref, defs, filter } = useGlassFilter({ bezel: 28, dispersion: 0.2 });
+  return (
+    <>
+      {defs}
+      <div ref={ref} style={{ width: 180, height: 180, borderRadius: '50%', overflow: 'hidden' }}>
+        <img src="/landscape.jpg" alt="Mountain lake" width={180} height={180} style={{ filter }} />
+      </div>
+    </>
+  );
+}
+```
 
-<Demo data={demos.animations} />
+## Rendering and accessibility
 
-## Labels
-
-Add descriptive labels to your LED indicators with full customization support:
-
-<Demo data={demos.labels} />
-
-The `label` prop accepts any React node, allowing you to use custom components like badges, icons, or formatted text. Use `labelPosition` to control whether the label appears on the left or right side of the LED.
-
-## Styles API
-
-`Led` supports [Styles API](https://mantine.dev/styles/styles-api/), you can add styles to any inner element of the component with `classNames` prop. Follow [Styles API](https://mantine.dev/styles/styles-api/) documentation to learn more.
-
-You can customize the appearance of the `Led` component using the Styles API. This allows you to modify styles for various parts of the component, such as the root, led, and label.
-
-<Demo data={demos.stylesApi} />
-
-## Use Cases
-
-### System Status Panel
-
-Monitor multiple system components with organized LED indicators:
-
-<Demo data={demos.statusPanel} />
-
-### DEFCON Alert System
-
-A fun example showing how to build a DEFCON (Defense Readiness Condition) alert system with animated LEDs:
-
-<Demo data={demos.defcon} />
+The map is generated locally from geometry, not a screenshot. Identical dimensions, corner radius and bezel share a bounded texture cache. Allow PNG data URLs in your image policy for SVG maps. If canvas is unavailable, Glass falls back to blur and Lens keeps its supplied scene. Check text contrast over the brightest part of the background; the decorative layers are hidden in forced colors.
