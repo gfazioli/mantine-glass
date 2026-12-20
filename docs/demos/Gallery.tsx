@@ -1,4 +1,4 @@
-import { Glass } from '@gfazioli/mantine-liquid-glass';
+import { Glass } from '@gfazioli/mantine-glass';
 import { Button, Group, SegmentedControl } from '@mantine/core';
 import { useElementSize, useReducedMotion } from '@mantine/hooks';
 import { IconHeart, IconHome, IconPlus, IconSearch, IconUser } from '@tabler/icons-react';

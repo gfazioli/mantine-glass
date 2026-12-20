@@ -1,9 +1,9 @@
 {
-  "name": "@gfazioli/mantine-liquid-glass",
+  "name": "@gfazioli/mantine-glass",
   "version": "0.9.3",
   "private": true,
   "description": "Polymorphic Mantine surfaces with a refracting bezel, chromatic dispersion and directional highlights. Use Glass.Lens for a known backdrop.",
-  "homepage": "https://gfazioli.github.io/mantine-liquid-glass/",
+  "homepage": "https://gfazioli.github.io/mantine-glass/",
   "packageManager": "yarn@4.0.1",
   "license": "MIT",
   "author": "Giovambattista Fazioli <giovambattista.fazioli@gmail.com>",
@@ -43,12 +43,12 @@
     "./styles.css": "./dist/styles.css",
     "./styles.layer.css": "./dist/styles.layer.css"
   },
-  "repository": "https://github.com/gfazioli/mantine-liquid-glass.git",
+  "repository": "https://github.com/gfazioli/mantine-glass.git",
   "peerDependencies": {
     "@mantine/core": ">=9.0.0",
     "@mantine/hooks": ">=9.0.0",
     "react": "^18.x || ^19.x",
     "react-dom": "^18.x || ^19.x"
   },
-  "bugs": "https://github.com/gfazioli/mantine-liquid-glass/issues"
+  "bugs": "https://github.com/gfazioli/mantine-glass/issues"
 }

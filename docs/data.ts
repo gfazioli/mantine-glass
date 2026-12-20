@@ -25,12 +25,12 @@ export interface PackageData {
 }
 
 export const PACKAGE_DATA: PackageData = {
-  packageName: '@gfazioli/mantine-liquid-glass',
+  packageName: '@gfazioli/mantine-glass',
   packageDescription:
     'Polymorphic Mantine surfaces with a refracting bezel, chromatic dispersion and directional highlights. Use Glass.Lens for a known backdrop.',
-  mdxFileUrl: 'https://github.com/gfazioli/mantine-liquid-glass/blob/master/docs/docs.mdx',
-  repositoryUrl: 'https://github.com/gfazioli/mantine-liquid-glass',
-  licenseUrl: 'https://github.com/gfazioli/mantine-liquid-glass/blob/master/LICENSE',
+  mdxFileUrl: 'https://github.com/gfazioli/mantine-glass/blob/master/docs/docs.mdx',
+  repositoryUrl: 'https://github.com/gfazioli/mantine-glass',
+  licenseUrl: 'https://github.com/gfazioli/mantine-glass/blob/master/LICENSE',
   author: {
     name: 'Giovambattista Fazioli',
     githubUsername: 'gfazioli',
