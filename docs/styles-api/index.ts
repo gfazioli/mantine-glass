@@ -4,8 +4,10 @@ import type { StylesApiData } from '../components/styles-api.types';
 const selectors = {
   root: 'The polymorphic element: radius, shadow and content colour; children are its direct children',
   surface: 'The optical layers behind the content, aria-hidden and inert',
-  refraction: 'Carries the backdrop filter (Glass) or the filter on the copy (Glass.Lens)',
-  backdrop: 'The copy of the scene, scaled around the lens centre (Glass.Lens only)',
+  refraction:
+    'Carries the backdrop filter (Glass) or the filter on the copy (Glass.Lens, Glass with a scene)',
+  backdrop:
+    'Holds the copy of the scene: magnified around the lens centre (Glass.Lens), or kept in line with the scene (Glass with a scene, outside Chromium)',
   tint: 'The veil or tint, the sheen, the hairline and the glow that faces the light',
   rim: 'The ring of light; not rendered when specular is false',
 };

@@ -1,9 +1,16 @@
 import React from 'react';
 
+interface BackdropProps {
+  children?: React.ReactNode;
+  /** The element to hand to Glass as its scene */
+  ref?: React.Ref<HTMLDivElement>;
+}
+
 /** Stripes and a line of type: something for the glass to bend. */
-export function Backdrop({ children }: { children?: React.ReactNode }) {
+export function Backdrop({ children, ref }: BackdropProps) {
   return (
     <div
+      ref={ref}
       style={{
         position: 'relative',
         display: 'grid',

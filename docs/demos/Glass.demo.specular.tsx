@@ -1,9 +1,10 @@
 import { Glass } from '@gfazioli/mantine-glass';
 import { Group, Stack, Text } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
-import React from 'react';
+import React, { useState } from 'react';
 
 const code = `
+import { useState } from 'react';
 import { Glass, type GlassSpecular } from '@gfazioli/mantine-glass';
 import { Group, Stack, Text } from '@mantine/core';
 
@@ -15,11 +16,14 @@ const lights: [string, GlassSpecular][] = [
 ];
 
 function Demo() {
+  // The panel behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
   return (
-    <Group justify="center" gap="xl" p="xl" bg="dark.7" style={{ borderRadius: 12 }}>
+    <Group ref={setScene} justify="center" gap="xl" p="xl" bg="dark.7" style={{ borderRadius: 12 }}>
       {lights.map(([label, specular]) => (
         <Stack key={label} align="center" gap="xs">
-          <Glass w={96} h={96} radius={48} specular={specular} />
+          <Glass scene={scene} w={96} h={96} radius={48} specular={specular} />
           <Text fz="xs" ff="monospace" c="gray.3">
             specular={label}
           </Text>
@@ -38,11 +42,14 @@ const lights: [string, 'pointer' | 'position' | number | false][] = [
 ];
 
 function Demo() {
+  // The panel behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
   return (
-    <Group justify="center" gap="xl" p="xl" bg="dark.7" style={{ borderRadius: 12 }}>
+    <Group ref={setScene} justify="center" gap="xl" p="xl" bg="dark.7" style={{ borderRadius: 12 }}>
       {lights.map(([label, specular]) => (
         <Stack key={label} align="center" gap="xs">
-          <Glass w={96} h={96} radius={48} specular={specular} />
+          <Glass scene={scene} w={96} h={96} radius={48} specular={specular} />
           <Text fz="xs" ff="monospace" c="gray.3">
             specular={label}
           </Text>

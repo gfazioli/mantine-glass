@@ -1,9 +1,10 @@
 import { Glass } from '@gfazioli/mantine-glass';
 import { Box, Group, SimpleGrid, Text, Title } from '@mantine/core';
 import { MantineDemo } from '@mantinex/demo';
-import React from 'react';
+import React, { useState } from 'react';
 
 const code = `
+import { useState } from 'react';
 import { Glass } from '@gfazioli/mantine-glass';
 import { Box, Group, SimpleGrid, Text, Title } from '@mantine/core';
 
@@ -23,7 +24,7 @@ function Page() {
         ))}
       </Group>
       <Text fz="xs" mt="xs">
-        Chromium refracts it; Safari, Firefox and iOS frost it.
+        Chromium bends the page; Safari and Firefox, a copy of it.
       </Text>
     </Box>
   );
@@ -31,24 +32,41 @@ function Page() {
 
 const toolbar = { w: 150, h: 48, pos: 'absolute', left: 25, top: 74 } as const;
 
+const labels = { scene: 'scene={element}', frosted: 'mode="frosted"', lens: '<Glass.Lens>' };
+
+function Tier({ tier }: { tier: keyof typeof labels }) {
+  // The element behind the glass: where the page cannot be bent, Glass bends a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div>
+      <Box
+        ref={setScene}
+        pos="relative"
+        w={200}
+        mx="auto"
+        style={{ overflow: 'hidden', borderRadius: 12 }}
+      >
+        <Page />
+        {tier === 'lens' && (
+          <Glass.Lens {...toolbar} backdrop={<Page />} offsetX={25} offsetY={74} />
+        )}
+        {tier === 'scene' && <Glass {...toolbar} scene={scene} />}
+        {tier === 'frosted' && <Glass {...toolbar} mode="frosted" />}
+      </Box>
+      <Text ta="center" fz="sm" mt="xs">
+        {labels[tier]}
+      </Text>
+    </div>
+  );
+}
+
 function Demo() {
   return (
     <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
-      {(['auto', 'frosted', 'lens'] as const).map((tier) => (
-        <div key={tier}>
-          <Box pos="relative" w={200} mx="auto" style={{ overflow: 'hidden', borderRadius: 12 }}>
-            <Page />
-            {tier === 'lens' ? (
-              <Glass.Lens {...toolbar} backdrop={<Page />} offsetX={25} offsetY={74} />
-            ) : (
-              <Glass {...toolbar} mode={tier} />
-            )}
-          </Box>
-          <Text ta="center" fz="sm" mt="xs">
-            {tier === 'lens' ? '<Glass.Lens>' : \`mode="\${tier}"\`}
-          </Text>
-        </div>
-      ))}
+      <Tier tier="scene" />
+      <Tier tier="frosted" />
+      <Tier tier="lens" />
     </SimpleGrid>
   );
 }
@@ -69,7 +87,7 @@ function Page() {
         ))}
       </Group>
       <Text fz="xs" mt="xs">
-        Chromium refracts it; Safari, Firefox and iOS frost it.
+        Chromium bends the page; Safari and Firefox, a copy of it.
       </Text>
     </Box>
   );
@@ -77,24 +95,41 @@ function Page() {
 
 const toolbar = { w: 150, h: 48, pos: 'absolute', left: 25, top: 74 } as const;
 
+const labels = { scene: 'scene={element}', frosted: 'mode="frosted"', lens: '<Glass.Lens>' };
+
+function Tier({ tier }: { tier: keyof typeof labels }) {
+  // The element behind the glass: where the page cannot be bent, Glass bends a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div>
+      <Box
+        ref={setScene}
+        pos="relative"
+        w={200}
+        mx="auto"
+        style={{ overflow: 'hidden', borderRadius: 12 }}
+      >
+        <Page />
+        {tier === 'lens' && (
+          <Glass.Lens {...toolbar} backdrop={<Page />} offsetX={25} offsetY={74} />
+        )}
+        {tier === 'scene' && <Glass {...toolbar} scene={scene} />}
+        {tier === 'frosted' && <Glass {...toolbar} mode="frosted" />}
+      </Box>
+      <Text ta="center" fz="sm" mt="xs">
+        {labels[tier]}
+      </Text>
+    </div>
+  );
+}
+
 function Demo() {
   return (
     <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
-      {(['auto', 'frosted', 'lens'] as const).map((tier) => (
-        <div key={tier}>
-          <Box pos="relative" w={200} mx="auto" style={{ overflow: 'hidden', borderRadius: 12 }}>
-            <Page />
-            {tier === 'lens' ? (
-              <Glass.Lens {...toolbar} backdrop={<Page />} offsetX={25} offsetY={74} />
-            ) : (
-              <Glass {...toolbar} mode={tier} />
-            )}
-          </Box>
-          <Text ta="center" fz="sm" mt="xs">
-            {tier === 'lens' ? '<Glass.Lens>' : `mode="${tier}"`}
-          </Text>
-        </div>
-      ))}
+      <Tier tier="scene" />
+      <Tier tier="frosted" />
+      <Tier tier="lens" />
     </SimpleGrid>
   );
 }
