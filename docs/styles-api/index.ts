@@ -17,10 +17,6 @@ const vars = {
     '--glass-radius': 'Corner radius, from the radius prop',
     '--glass-bezel': 'Width of the bending band in px, from the bezel prop',
     '--glass-frost': 'Blur in px, from the frost prop; the frosted tier adds 10px',
-    '--glass-refraction':
-      'From the refraction prop, 0 to 1: the depth of the edge the frosted tier draws',
-    '--glass-dispersion':
-      'From the dispersion prop, 0 to 1: the colour fringe the frosted tier draws',
     '--glass-tint': 'Tint colour, from the tint prop',
     '--glass-tint-opacity': 'How much of the tint covers the glass: 0.3, 0.42 in the frosted tier',
     '--glass-angle': 'Direction of the light, 0deg is up; set by the light or a number specular',
@@ -34,8 +30,9 @@ const modifiers: StylesApiData<GlassFactory>['modifiers'] = [
   {
     modifier: 'data-glass-mode',
     selector: 'root',
-    value: 'refract | frosted | lens',
-    condition: 'The tier in use: refraction (Chromium), the frosted fallback, or Glass.Lens',
+    value: 'refract | scene | frosted | lens',
+    condition:
+      'The tier in use: refraction (Chromium), a bent copy of the scene (elsewhere, with scene), the frosted fallback, or Glass.Lens',
   },
   {
     modifier: 'data-specular',

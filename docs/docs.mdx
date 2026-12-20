@@ -34,15 +34,15 @@ The content is a direct child of the root, so `Glass` can wrap anything and keep
 <Demo data={demos.configurator} />
 
 - `bezel`: the width in px of the band that bends. Past it the glass is flat. It never takes more than a third of the short side, so a small button keeps a flat middle.
-- `refraction`: how far the bezel bends the page, from 0 (a flat pane) to 1. At the edge, the glass shows what is 2.2 bezels further in, and never past the centre. In the frosted tier it sets how deep the drawn edge looks.
-- `dispersion`: the colour fringe, from 0 to 1. Blue bends most, as in real glass. At 0 the filter runs one displacement pass instead of three. In the frosted tier it tints the drawn edge, warm toward the light at rest and cool away from it.
+- `refraction`: how far the bezel bends the page, from 0 (a flat pane) to 1. At the edge, the glass shows what is 2.2 bezels further in, and never past the centre.
+- `dispersion`: the colour fringe, from 0 to 1. Blue bends most, as in real glass. At 0 the filter runs one displacement pass instead of three.
 - `frost`: blur in px. The default, 2, keeps text on the glass readable over busy type; 0 gives a perfectly sharp middle.
 - `tint`: a theme colour or any CSS colour, laid over the glass at 30%. Without it the glass has a neutral veil of the color scheme.
 - `radius`, `bezel` and `frost` are responsive: pass an object of breakpoints, as with any Mantine style prop.
 
 ## Browser support
 
-True refraction of the live page needs an SVG filter inside `backdrop-filter`, which only Chromium-based browsers paint today (Chrome, Edge, Brave, Arc, Dia, Opera). No other engine can bend what it has not been given, so `Glass` has two answers there. Hand it the element behind it as `scene` and it bends an inert copy of that element, kept in line with the real one: the same refraction, in Safari, Firefox and every browser on iOS. Without a scene, and on the server render and the first paint, it uses its frosted tier: a designed look with a stronger veil and blur and a drawn bezel, whose depth and colour fringe follow `refraction` and `dispersion`, never a broken one. `Glass.Lens` refracts in every engine too, because it bends a copy of the scene you pass.
+True refraction of the live page needs an SVG filter inside `backdrop-filter`, which only Chromium-based browsers paint today (Chrome, Edge, Brave, Arc, Dia, Opera). No other engine can bend what it has not been given, so `Glass` has two answers there. Hand it the element behind it as `scene` and it bends an inert copy of that element, kept in line with the real one: the same refraction, in Safari, Firefox and every browser on iOS. Without a scene, and on the server render and the first paint, it uses its frosted tier: a stronger veil over a stronger blur, with the same rim and light, and no edge drawn where nothing bends. `Glass.Lens` refracts in every engine too, because it bends a copy of the scene you pass.
 
 <Demo data={demos.tiers} />
 
@@ -90,7 +90,7 @@ function Hero() {
     <Table.Tr>
       <Table.Td>frosted</Table.Td>
       <Table.Td>Safari, Firefox and every browser on iOS without a scene; the server render and the first paint; mode frosted</Table.Td>
-      <Table.Td>The page behind, blurred by frost plus 10px, a thicker veil and a drawn bezel that follows refraction and dispersion</Table.Td>
+      <Table.Td>The page behind, blurred by frost plus 10px, under a thicker veil</Table.Td>
     </Table.Tr>
     <Table.Tr>
       <Table.Td>lens</Table.Td>

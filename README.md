@@ -32,7 +32,7 @@ It requires **Mantine 9.x** and **React 19**.
 - 🔍 **Real refraction**: the page behind the glass folds at the bezel through an SVG filter in `backdrop-filter` (Chromium-based browsers).
 - 🌈 **Colour fringe**: `dispersion` splits red, green and blue at the edge, blue bending most, as in real glass.
 - 🪞 **The same bend in Safari and Firefox**: hand `Glass` the element behind it as `scene` and, where the live page cannot be bent, it refracts an inert copy of it, kept in line as the page scrolls or the glass moves.
-- ❄️ **A frosted tier that looks designed**: without a scene in Safari, Firefox and every browser on iOS, on the server render and the first paint, a stronger veil, blur and a drawn bezel.
+- ❄️ **A clean frosted fallback**: without a scene in Safari, Firefox and every browser on iOS, on the server render and the first paint, a stronger veil over a stronger blur, never a broken look.
 - 🔦 **A light that follows**: `specular` turns the rim light and an inner glow toward the pointer, a lamp above the page, or a fixed angle; one shared listener, nothing running between events.
 - 🧩 **Polymorphic**: a `div`, a `button`, a link or a `Tabs.List`, with hover, press, focus and disabled states that never use opacity.
 - 🔎 **`Glass.Lens`**: refracts a copy of a scene you pass, with offsets and zoom, in every engine: heroes and image magnifiers.
