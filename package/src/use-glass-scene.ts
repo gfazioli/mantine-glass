@@ -112,16 +112,36 @@ const before = (glass: Element, self: Element | null) =>
 
 const FIELDS = 'button, fieldset, input, object, output, select, textarea';
 
-// What the user types or picks after the copy was made: a clone takes the value it had then.
-function fill(copy: Element | undefined, node: EventTarget | null) {
-  if (node instanceof HTMLInputElement && copy instanceof HTMLInputElement) {
-    copy.checked = node.checked;
-    if (node.type !== 'file') copy.value = node.value;
-  } else if (
-    (node instanceof HTMLTextAreaElement && copy instanceof HTMLTextAreaElement) ||
-    (node instanceof HTMLSelectElement && copy instanceof HTMLSelectElement)
-  ) {
-    copy.value = node.value;
+// Each option's choice, a select with several included; inserted into its copy, the options of a
+// clone fall back to the default one.
+function choose(node: HTMLSelectElement, copy: Element | undefined) {
+  if (!(copy instanceof HTMLSelectElement)) return;
+  Array.from(node.options).forEach((option, index) => {
+    const twin = copy.options[index];
+    if (twin) twin.selected = option.selected;
+  });
+}
+
+// What the user types or picks after the copy was made: a clone takes the value it had then. A
+// radio also unchecks the rest of its group, which the copy's radios, without a name, are not.
+function fill(node: EventTarget | null, pairs: WeakMap<Element, Element>) {
+  if (node instanceof HTMLSelectElement) {
+    choose(node, pairs.get(node));
+  } else if (node instanceof HTMLTextAreaElement) {
+    const copy = pairs.get(node);
+    if (copy instanceof HTMLTextAreaElement) copy.value = node.value;
+  } else if (node instanceof HTMLInputElement) {
+    const group =
+      node.type === 'radio' && node.name
+        ? Array.from(document.getElementsByName(node.name))
+        : [node];
+    group.forEach((item) => {
+      const copy = pairs.get(item);
+      if (item instanceof HTMLInputElement && copy instanceof HTMLInputElement) {
+        copy.checked = item.checked;
+        if (item.type !== 'file') copy.value = item.value;
+      }
+    });
   }
 }
 
@@ -186,10 +206,11 @@ function copyNode(node: Node, at: Copying): Node | null {
     const next = copyNode(child, at);
     if (next) copy.appendChild(next);
   });
+  if (node instanceof HTMLSelectElement) choose(node, copy);
   return copy;
 }
 
-/** An inert, decorative copy of the scene, as one glass sees it: no id, script, sound or form field. */
+/** An inert, decorative copy of the scene, as one glass sees it: no id, script, sound or form of its own. */
 function copyScene(at: Copying) {
   const copy = copyNode(at.scene, at) as HTMLElement;
   // The copy fills the box that stands in for the scene's, wherever the scene's own rules put it;
@@ -277,8 +298,7 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
     }
   };
   const onScroll = (event: Event) => scrolls(event.target);
-  const onField = (event: Event) =>
-    fill(event.target instanceof Element ? pairs.get(event.target) : undefined, event.target);
+  const onField = (event: Event) => fill(event.target, pairs);
 
   // By left and top, never a transform: Safari 27 bends a transformed copy in the wrong place.
   const place = () => {

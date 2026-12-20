@@ -450,7 +450,7 @@ describe('Glass', () => {
     expect(copyOf(container)!.children).toHaveLength(1);
   });
 
-  it('shows a glass painted before it flat in the copy, and holds the ones after empty', async () => {
+  it('shows a glass earlier in the document in the copy, and holds the ones after empty', async () => {
     jest.useFakeTimers();
     canvas();
     function Pair() {
@@ -573,6 +573,14 @@ describe('Glass', () => {
         <form data-testid="form">
           <div ref={setScene}>
             <input data-testid="name" required />
+            <input type="radio" name="plan" value="free" defaultChecked />
+            <input type="radio" name="plan" value="pro" data-testid="pro" />
+            <input type="checkbox" data-testid="terms" />
+            <textarea data-testid="note" />
+            <select data-testid="size">
+              <option>s</option>
+              <option>m</option>
+            </select>
             <Glass scene={scene}>Label</Glass>
           </div>
         </form>
@@ -583,16 +591,31 @@ describe('Glass', () => {
     const field = screen.getByTestId<HTMLInputElement>('name');
     const copied = copyOf(container)!.querySelector('input')!;
     expect(copied).toHaveAttribute('form', '');
-    expect(Array.from(form.elements)).toEqual([field]);
+    expect(Array.from(form.elements).some((item) => item.closest('[data-glass-copy]'))).toBe(false);
     fireEvent.input(field, { target: { value: 'Ada' } });
     expect(copied.value).toBe('Ada');
     expect(form.checkValidity()).toBe(true);
+    const copyOfField = (id: string) =>
+      copyOf(container)!.querySelectorAll<HTMLInputElement & HTMLSelectElement>(
+        'input, textarea, select'
+      )[Array.from(form.elements).indexOf(screen.getByTestId(id) as HTMLInputElement)];
+    // A radio picked unchecks its group in the copy too; a box, a note and a choice follow.
+    fireEvent.click(screen.getByTestId('pro'));
+    const radios = copyOf(container)!.querySelectorAll<HTMLInputElement>('[type="radio"]');
+    expect(Array.from(radios).map((radio) => radio.checked)).toEqual([false, true]);
+    fireEvent.click(screen.getByTestId('terms'));
+    expect(copyOfField('terms').checked).toBe(true);
+    fireEvent.input(screen.getByTestId('note'), { target: { value: 'Hi' } });
+    expect(copyOfField('note').value).toBe('Hi');
+    fireEvent.change(screen.getByTestId('size'), { target: { value: 'm' } });
+    expect(copyOfField('size').value).toBe('m');
     // A new copy keeps it: the value the user typed is in no attribute.
     field.parentElement!.append(document.createElement('span'));
     await act(async () => {});
     act(() => jest.advanceTimersByTime(300));
     expect(copyOf(container)!.querySelector('input')).not.toBe(copied);
     expect(copyOf(container)!.querySelector('input')!.value).toBe('Ada');
+    expect(copyOfField('size').value).toBe('m');
   });
 
   it('frosts without a scene to copy, and removes the copy with the glass', () => {

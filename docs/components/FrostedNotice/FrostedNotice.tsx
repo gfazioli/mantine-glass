@@ -15,8 +15,7 @@ export function FrostedNotice() {
       <p>
         This browser cannot bend the live page, so the glass below bends a copy of its backdrop,
         handed to it as <code>scene</code>. Without a scene, or with <code>mode="frosted"</code>, it
-        shows the frosted glass, where <code>refraction</code> and <code>dispersion</code> draw the
-        depth and the colour fringe of its edge; see Browser support below.
+        shows the frosted glass, a thicker veil over a stronger blur; see Browser support below.
       </p>
     </MdxInfo>
   );
