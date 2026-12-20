@@ -11,13 +11,13 @@ Drag between the toolbar icons or grab the rim of the round button to move it ac
 
 ## Installation
 
-<InstallScript packages="@gfazioli/mantine-liquid-glass" />
+<InstallScript packages="@gfazioli/mantine-glass" />
 
 Import the stylesheet after Mantine core. For cascade layers, replace `styles.css` in the second import with `styles.layer.css`.
 
 ```tsx
 import '@mantine/core/styles.css';
-import '@gfazioli/mantine-liquid-glass/styles.css';
+import '@gfazioli/mantine-glass/styles.css';
 ```
 
 ## Live backdrop
@@ -43,7 +43,7 @@ Glass renders a div by default. Change `component` to render a button or link wi
 `Glass.Lens` uses an ordinary SVG filter on a decorative copy, without relying on SVG support in backdrop-filter. The lens samples from `offsetX` and `offsetY` relative to the scene origin. The copy must have the same dimensions as the scene, even if the lens is smaller. `zoom` scales around the lens center.
 
 ```tsx
-import { Glass } from '@gfazioli/mantine-liquid-glass';
+import { Glass } from '@gfazioli/mantine-glass';
 
 function Magnifier() {
   const scene = <img src="/landscape.jpg" alt="" width={320} height={200} />;
@@ -66,7 +66,7 @@ Keep the copy non-interactive and avoid duplicate IDs. It is inert and hidden fr
 `useGlassFilter` returns a unique `id`, measurement `ref`, SVG `defs` and a ready-to-use CSS `filter`. Render the definitions once. Apply the filter to the pixels you want to distort, not to the foreground controls. Pass `enabled: false` to suspend measurement.
 
 ```tsx
-import { useGlassFilter } from '@gfazioli/mantine-liquid-glass';
+import { useGlassFilter } from '@gfazioli/mantine-glass';
 
 function CustomLens() {
   const { ref, defs, filter } = useGlassFilter({ bezel: 28, dispersion: 0.2 });

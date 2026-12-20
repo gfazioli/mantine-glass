@@ -1,4 +1,4 @@
-import type { GlassFactory } from '@gfazioli/mantine-liquid-glass';
+import type { GlassFactory } from '@gfazioli/mantine-glass';
 import type { StylesApiData } from '../components/styles-api.types';
 
 const Glass: StylesApiData<GlassFactory> = {

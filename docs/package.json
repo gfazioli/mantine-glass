@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@gfazioli/mantine-liquid-glass": "workspace:*",
+    "@gfazioli/mantine-glass": "workspace:*",
     "@mantine/code-highlight": "9.9.0",
     "@mantine/core": "9.9.0",
     "@mantine/hooks": "9.9.0",

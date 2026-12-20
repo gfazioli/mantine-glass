@@ -2,7 +2,7 @@
 
 ## Project
 
-`@gfazioli/mantine-liquid-glass` — Glass and Glass.Lens, built from mantine-base-component.
+`@gfazioli/mantine-glass` — Glass and Glass.Lens, built from mantine-base-component.
 
 Changes to shared files here (Shell, Footer, scripts, configs) must be propagated manually to all component repos.
 

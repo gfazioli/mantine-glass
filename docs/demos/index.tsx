@@ -1,4 +1,4 @@
-import { Glass } from '@gfazioli/mantine-liquid-glass';
+import { Glass } from '@gfazioli/mantine-glass';
 import { MantineDemo } from '@mantinex/demo';
 export { Gallery } from './Gallery';
 
@@ -14,7 +14,7 @@ export const configurator: MantineDemo = {
       {...props}
     />
   ),
-  code: `import { Glass } from '@gfazioli/mantine-liquid-glass';
+  code: `import { Glass } from '@gfazioli/mantine-glass';
 
 function Demo() {
   const background = '${background}';
@@ -83,7 +83,7 @@ export const button: MantineDemo = {
   component: LiveButton,
   centered: true,
   defaultExpanded: false,
-  code: `import { Glass } from '@gfazioli/mantine-liquid-glass';
+  code: `import { Glass } from '@gfazioli/mantine-glass';
 
 function Demo() {
   const background = '${background}';

@@ -14,7 +14,7 @@ const content = fs.readFileSync(rollupCssFilePath, 'utf-8');
 fs.writeFileSync(path.join(process.cwd(), './package/dist/styles.css'), content);
 fs.writeFileSync(
   path.join(process.cwd(), './package/dist/styles.layer.css'),
-  `@layer mantine-liquid-glass {${content}}`
+  `@layer mantine-glass {${content}}`
 );
 
 fs.removeSync(rollupCssFilePath);
