@@ -1,5 +1,5 @@
 import { render, screen, userEvent } from '@mantine-tests/core';
-import { act } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { drawDisplacement, RIM_SHIFT } from './displacement';
 import { Glass, GlassLens, useGlassFilter } from './index';
@@ -102,6 +102,40 @@ describe('Glass', () => {
     } as unknown as CSSStyleDeclaration);
     const { container } = render(<Custom dispersion={0} />);
     expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
+  });
+
+  it('rebuilds the map when a dependency changes the bezel through CSS', () => {
+    canvas(150, 90);
+    let bezel = '10px';
+    jest.spyOn(window, 'getComputedStyle').mockImplementation(
+      () =>
+        ({
+          getPropertyValue: (name: string) => (name === '--glass-bezel' ? bezel : ''),
+          borderTopLeftRadius: '12px',
+        }) as unknown as CSSStyleDeclaration
+    );
+    function Harness() {
+      const [dep, setDep] = React.useState('a');
+      const [, force] = React.useState(0);
+      return (
+        <>
+          <Custom dispersion={0} deps={[dep]} />
+          <button type="button" onClick={() => force((n) => n + 1)}>
+            render
+          </button>
+          <button type="button" onClick={() => setDep('b')}>
+            change
+          </button>
+        </>
+      );
+    }
+    const { container } = render(<Harness />);
+    expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
+    bezel = '20px';
+    fireEvent.click(screen.getByText('render'));
+    expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
+    fireEvent.click(screen.getByText('change'));
+    expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 20) / RIM_SHIFT);
   });
 
   it('forwards a polymorphic ref and keeps the content outside the optical layers', async () => {
