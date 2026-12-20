@@ -3,7 +3,8 @@ import { useMounted } from '@mantine/hooks';
 import { MdxInfo } from '../MdxInfo/MdxInfo';
 
 // Where the engine cannot refract the page, the configurator's glass is frosted and two of its
-// controls change nothing: say so there. After mount only, so Chromium never flashes it.
+// controls draw the edge instead of bending the page: say so there. After mount only, so
+// Chromium never flashes it.
 export function FrostedNotice() {
   const mounted = useMounted();
   const { backdropSupported } = useGlassFilter({ enabled: false });
@@ -13,9 +14,9 @@ export function FrostedNotice() {
   return (
     <MdxInfo>
       <p>
-        This browser shows the frosted glass, so <code>refraction</code> and <code>dispersion</code>{' '}
-        change nothing here: they bend the live page in Chromium-based browsers. The other controls
-        apply everywhere. See Browser support below.
+        This browser shows the frosted glass: <code>refraction</code> and <code>dispersion</code>{' '}
+        draw the depth and the colour fringe of its edge. Bending the page behind it takes a
+        Chromium-based browser; see Browser support below.
       </p>
     </MdxInfo>
   );
