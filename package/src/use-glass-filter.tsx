@@ -16,8 +16,6 @@ export interface UseGlassFilterOptions {
 }
 
 interface Texture {
-  width: number;
-  height: number;
   url: string;
   shift: number;
 }
@@ -31,7 +29,7 @@ const channels = [
 const unit = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0);
 
 function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dispersion: number }) {
-  const { width, height, url } = texture;
+  const { url } = texture;
   // feDisplacementMap moves a pixel by scale × (channel − 0.5); the map's rim reaches RIM_SHIFT of that.
   const scale = texture.shift / RIM_SHIFT;
   return (
@@ -43,25 +41,20 @@ function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dis
       style={{ position: 'absolute', pointerEvents: 'none' }}
     >
       <defs>
+        {/* The region on the element's box: Safari draws nothing for a CSS filter whose region is
+            in user space. The primitives stay in user space, so scale is in px, and the map,
+            without a subregion of its own, fills the region. */}
         <filter
           id={id}
           x={0}
           y={0}
-          width={width}
-          height={height}
-          filterUnits="userSpaceOnUse"
+          width={1}
+          height={1}
+          filterUnits="objectBoundingBox"
           primitiveUnits="userSpaceOnUse"
           colorInterpolationFilters="sRGB"
         >
-          <feImage
-            x={0}
-            y={0}
-            width={width}
-            height={height}
-            preserveAspectRatio="none"
-            href={url}
-            result="map"
-          />
+          <feImage preserveAspectRatio="none" href={url} result="map" />
           {dispersion === 0 ? (
             <feDisplacementMap
               in="SourceGraphic"
@@ -159,7 +152,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
       last = key;
       try {
         const url = displacementMap(width, height, r, edge);
-        setTexture(!(shift > 0) ? 'flat' : url ? { width, height, url, shift } : null);
+        setTexture(!(shift > 0) ? 'flat' : url ? { url, shift } : null);
       } catch {
         // Canvas can be unavailable or restricted by the user's privacy settings.
         last = '';
