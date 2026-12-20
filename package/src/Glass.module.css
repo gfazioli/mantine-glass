@@ -104,7 +104,9 @@
 
 /* Chromium: the page behind the element goes through the SVG filter. */
 .root[data-glass-mode='refract'] > .surface > .refraction {
-  backdrop-filter: var(--glass-filter) blur(var(--glass-frost)) saturate(var(--glass-saturate));
+  /* Without a map (a flat pane) the fallback keeps the frost and the saturation. */
+  backdrop-filter: var(--glass-filter, blur(0)) blur(var(--glass-frost))
+    saturate(var(--glass-saturate));
 }
 
 /* Every other engine, the server render and the first paint: frost plus 10px of blur. */
@@ -165,7 +167,7 @@
       calc(var(--glass-bezel) * -0.5) rgb(0 0 0 / 14%);
 }
 
-.root[data-glass-mode='frosted'][data-tinted] > .surface > .tint {
+.root[data-glass-mode='frosted'][data-tinted] {
   --glass-tint-opacity: 0.42;
 }
 

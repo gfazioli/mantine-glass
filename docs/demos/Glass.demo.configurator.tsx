@@ -7,7 +7,6 @@ import { BACKDROP_SOURCE } from './sources';
 const code = `
 import { Glass } from '@gfazioli/mantine-glass';
 import { Backdrop } from './Backdrop';
-import { BACKDROP_SOURCE } from './sources';
 
 function Demo() {
   return (
