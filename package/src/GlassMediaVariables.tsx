@@ -27,10 +27,6 @@ export function isResponsive({ radius, bezel, frost }: GlassDimensions) {
 }
 
 // Plain px, never rem(): the filter hook reads --glass-bezel back as a number.
-// A fraction from 0 to 1; anything else, NaN included, is 0.
-export const unit = (value: number) =>
-  Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
-
 export const toPx = (value: number | undefined) =>
   value === undefined || !Number.isFinite(value) ? undefined : `${Math.max(0, value)}px`;
 

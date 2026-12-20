@@ -166,9 +166,12 @@
 
 /* The frosted tier has no bent edge, so it draws one. Over the veil, a soft band as wide as the
    bezel: whole from a refraction of 0.6 up, gone at 0. */
+.root[data-glass-mode='frosted'] {
+  --glass-depth: clamp(0, var(--glass-refraction), 1);
+}
+
 .root[data-glass-mode='frosted'] > .surface > .tint {
   --glass-veil: var(--glass-veil-frosted);
-  --glass-depth: clamp(0, var(--glass-refraction), 1);
 
   box-shadow:
     var(--glass-lit),
@@ -193,7 +196,6 @@
   .root[data-glass-mode='frosted'] > .surface > .refraction {
     /* Never past a third of the short side, like the bent band: a label keeps a flat centre. */
     --glass-band-size: min(var(--glass-bezel), calc(100cqmin / 3));
-    --glass-depth: clamp(0, var(--glass-refraction), 1);
     --glass-lens: calc(var(--glass-depth) * var(--glass-depth) * var(--glass-depth));
     --glass-band-blur: calc(var(--glass-band-size) * (0.45 - 0.33 * var(--glass-depth)));
 

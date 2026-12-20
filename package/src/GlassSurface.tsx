@@ -15,9 +15,10 @@ import {
 } from '@mantine/core';
 import { useMergedRef, useReducedMotion } from '@mantine/hooks';
 import React, { useState } from 'react';
+import { unit } from './displacement';
 import type { GlassFactory, GlassProps } from './Glass';
 import type { GlassLensProps } from './GlassLens';
-import { GlassMediaVariables, isResponsive, toPx, unit } from './GlassMediaVariables';
+import { GlassMediaVariables, isResponsive, toPx } from './GlassMediaVariables';
 import { useBackdropSupport } from './support';
 import { useGlassFilter } from './use-glass-filter';
 import { useGlassLight } from './use-glass-light';
