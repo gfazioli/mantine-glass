@@ -27,7 +27,7 @@ export interface PackageData {
 export const PACKAGE_DATA: PackageData = {
   packageName: '@gfazioli/mantine-glass',
   packageDescription:
-    "A Mantine surface that bends what is behind it, inspired by Apple's Liquid Glass: a refracting bezel with a colour fringe, a rim light that follows the pointer, a designed frosted fallback, and Glass.Lens for every engine.",
+    "A Mantine surface that bends what is behind it, inspired by Apple's Liquid Glass: a refracting bezel with a colour fringe and a rim light that follows the pointer, in Chromium and, through a copy of the scene, in Safari and Firefox; plus Glass.Lens.",
   mdxFileUrl: 'https://github.com/gfazioli/mantine-glass/blob/master/docs/docs.mdx',
   repositoryUrl: 'https://github.com/gfazioli/mantine-glass',
   licenseUrl: 'https://github.com/gfazioli/mantine-glass/blob/master/LICENSE',
