@@ -21,7 +21,7 @@
 This component is created on top of the [Mantine](https://mantine.dev/) library.
 It requires **Mantine 9.x** and **React 19**.
 
-[Mantine Glass](https://gfazioli.github.io/mantine-glass/) is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe, while the middle stays flat so whatever sits on the glass reads; a rim of light follows the pointer. True refraction of the live page runs in Chromium-based browsers; Safari, Firefox and every browser on iOS get a designed frosted look, and `Glass.Lens` refracts a backdrop you own in every engine.
+[Mantine Glass](https://gfazioli.github.io/mantine-glass/) is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe, while the middle stays flat so whatever sits on the glass reads; a rim of light follows the pointer. True refraction of the live page runs in Chromium-based browsers. In Safari, Firefox and every browser on iOS, hand `Glass` the element behind it as `scene` and it bends an inert copy of it through the same filter; without one they get a plain frosted look. `Glass.Lens` refracts a backdrop you own in every engine.
 
 > [!note]
 >
