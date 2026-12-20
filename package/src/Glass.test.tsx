@@ -458,6 +458,112 @@ describe('Glass', () => {
     expect(copyOf(container)!.children).toHaveLength(1);
   });
 
+  it('shows a glass painted before it flat in the copy, and holds the ones after empty', async () => {
+    jest.useFakeTimers();
+    canvas();
+    function Pair() {
+      const [scene, setScene] = React.useState<HTMLDivElement | null>(null);
+      return (
+        <div ref={setScene}>
+          <p>Behind</p>
+          <div data-testid="first">
+            <Glass scene={scene}>
+              <span data-testid="label">First</span>
+            </Glass>
+          </div>
+          <div data-testid="second">
+            <Glass scene={scene}>Second</Glass>
+          </div>
+        </div>
+      );
+    }
+    const { container } = render(<Pair />);
+    const [first, second] = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-glass-mode]')
+    );
+    const copyIn = (glass: HTMLElement) =>
+      glass.querySelector<HTMLElement>('[data-glass-copy]')!.firstElementChild!;
+    const glassesIn = (glass: HTMLElement) =>
+      Array.from(copyIn(glass).querySelectorAll<HTMLElement>('.mantine-Glass-root'));
+    // The second glass sees the first, as Chromium paints it under the second: flat, its veil and
+    // content, without a copy or a tier of its own; itself it holds empty.
+    const [shown, itself] = glassesIn(second);
+    expect(shown).toHaveTextContent('First');
+    expect(shown).not.toHaveAttribute('data-glass-mode');
+    expect(shown.style.visibility).toBe('');
+    expect(shown.querySelector('.mantine-Glass-tint')).not.toBeNull();
+    expect(shown.querySelector('[data-glass-copy]')).toBeNull();
+    expect(itself).toBeEmptyDOMElement();
+    // The first sees neither: the second is painted over it.
+    expect(glassesIn(first).every((glass) => glass.childElementCount === 0)).toBe(true);
+
+    const settle = async () => {
+      await act(async () => {});
+      act(() => jest.advanceTimersByTime(300));
+    };
+    const seen = [copyIn(first), copyIn(second)];
+    // Dragging the first moves it in the second's copy only.
+    screen.getByTestId('first').style.transform = 'translate(4px, 4px)';
+    await settle();
+    expect(copyIn(first)).toBe(seen[0]);
+    expect(copyIn(second)).not.toBe(seen[1]);
+    // Its light, layers and inline style are not what the second shows; what it holds is.
+    const shownNow = copyIn(second);
+    surface(first).style.setProperty('--glass-angle', '10deg');
+    first.style.setProperty('--glass-radius', '9px');
+    await settle();
+    expect(copyIn(second)).toBe(shownNow);
+    screen.getByTestId('label').textContent = 'Changed';
+    await settle();
+    expect(copyIn(second)).toHaveTextContent('Changed');
+    expect(copyIn(first)).toBe(seen[0]);
+  });
+
+  it('keeps the copy true to the scene: black behind it, its scroll, its transform, its classes', async () => {
+    jest.useFakeTimers();
+    canvas();
+    document.body.style.backgroundColor = 'rgb(0, 0, 0)';
+    function Scrolled() {
+      const [scene, setScene] = React.useState<HTMLDivElement | null>(null);
+      return (
+        <div ref={setScene} style={{ transform: 'translateX(40px)' }}>
+          <div data-testid="list">
+            <p>Row</p>
+          </div>
+          <div data-testid="card">
+            <Glass scene={scene}>Label</Glass>
+          </div>
+        </div>
+      );
+    }
+    const list = () => screen.getByTestId('list');
+    const { container } = render(<Scrolled />);
+    // Scrolled before the copy is made, then again after.
+    list().scrollTop = 120;
+    act(() => {
+      list().firstElementChild!.textContent = 'Row 1';
+    });
+    await act(async () => {});
+    act(() => jest.advanceTimersByTime(300));
+    const box = copyOf(container)!;
+    const copy = box.firstElementChild as HTMLElement;
+    const copiedList = copy.firstElementChild as HTMLElement;
+    // Black is a colour, not a transparent background.
+    expect(box.style.backgroundColor).toBe('rgb(0, 0, 0)');
+    expect(copiedList.scrollTop).toBe(120);
+    list().scrollTop = 200;
+    fireEvent.scroll(list());
+    expect(copiedList.scrollTop).toBe(200);
+    // The box is placed from the scene's rectangle, which holds its transform already.
+    expect(copy.style.getPropertyValue('transform')).toBe('none');
+    expect(copy.style.getPropertyPriority('transform')).toBe('important');
+    // A class on what carries the glass changes how the scene looks: a new copy.
+    screen.getByTestId('card').classList.add('active');
+    await act(async () => {});
+    act(() => jest.advanceTimersByTime(300));
+    expect(copyOf(container)!.firstElementChild).not.toBe(copy);
+  });
+
   it('frosts without a scene to copy, and removes the copy with the glass', () => {
     canvas();
     const empty = { current: null };
