@@ -1,4 +1,5 @@
 import { Table } from '@mantine/core';
+import { FrostedNotice } from './components/FrostedNotice/FrostedNotice';
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
 
@@ -29,6 +30,8 @@ The content is a direct child of the root, so `Glass` can wrap anything and keep
 ## Configurator
 
 <Demo data={demos.configurator} />
+
+<FrostedNotice />
 
 - `bezel`: the width in px of the band that bends. Past it the glass is flat. It never takes more than a third of the short side, so a small button keeps a flat middle.
 - `refraction`: how far the bezel bends the page, from 0 (a flat pane) to 1. At the edge, the glass shows what is 2.2 bezels further in, and never past the centre.
