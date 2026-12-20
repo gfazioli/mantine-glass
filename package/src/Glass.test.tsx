@@ -1,4 +1,5 @@
 import { render, screen, userEvent } from '@mantine-tests/core';
+import { DEFAULT_THEME } from '@mantine/core';
 import { act, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { drawDisplacement, RIM_SHIFT } from './displacement';
@@ -214,6 +215,13 @@ describe('Glass', () => {
     const css = node.querySelector('style')!.textContent!;
     expect(css).toContain('--glass-bezel:12px');
     expect(css).toMatch(/@media\s*\(min-width:\s*[^)]+\)\s*\{[^}]*--glass-bezel:30px/);
+  });
+
+  it('exposes its vars resolver on Glass and Glass.Lens', () => {
+    for (const resolve of [Glass.varsResolver, Glass.Lens.varsResolver]) {
+      const { root } = resolve(DEFAULT_THEME, { bezel: 10, specular: 40 } as never, undefined);
+      expect(root).toMatchObject({ '--glass-bezel': '10px', '--glass-angle': '40deg' });
+    }
   });
 
   it('marks tint, autoContrast and the kind of light on the root', () => {

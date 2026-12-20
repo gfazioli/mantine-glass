@@ -69,7 +69,7 @@ const glassDefaultProps = {
   specular: 'pointer',
 } as const;
 
-const varsResolver = createVarsResolver<GlassFactory>(
+export const varsResolver = createVarsResolver<GlassFactory>(
   (theme, { radius, bezel, frost, tint, specular }) => {
     // Responsive dimensions belong to GlassMediaVariables, which inline styles would override.
     const responsive = isResponsive({ radius, bezel, frost });

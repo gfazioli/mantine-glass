@@ -111,7 +111,7 @@ The copy is decorative: pass an image, or markup without ids or controls.
 
 ## The filter for your own elements
 
-`useGlassFilter()` builds the same filter for any element shaped as a rounded rectangle: the map follows its size and its top-left corner radius. Attach `ref` to the element, render `defs` once, and use `filter` in its `filter` (every engine) or its `backdrop-filter` (Chromium: `backdropSupported` tells). `filter` is undefined until the element has been measured, and when `flat` says there is nothing to bend (`refraction` 0, a zero bezel); give a fallback for those frames and for engines that cannot refract the page. The map follows the element's size, and is checked again after each render, so a class or a style that changes the radius is picked up.
+`useGlassFilter()` builds the same filter for any element shaped as a rounded rectangle: the map follows its size and its top-left corner radius, drawn as a circle (a percentage radius on an element that is not square bends as a pill). Attach `ref` to the element, render `defs` once, and use `filter` in its `filter` (every engine) or its `backdrop-filter` (Chromium: `backdropSupported` tells). `filter` is undefined until the element has been measured, and when `flat` says there is nothing to bend (`refraction` 0, a zero bezel); give a fallback for those frames and for engines that cannot refract the page. The map follows the element's size, and is checked again after each render, so a class or a style that changes the radius is picked up on the next render; a CSS state alone, such as `:hover`, is not.
 
 <Demo data={demos.hook} />
 
