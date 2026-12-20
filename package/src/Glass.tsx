@@ -6,6 +6,7 @@ import {
   type GlassBaseProps,
   type GlassCssVariables,
   type GlassStylesNames,
+  varsResolver,
 } from './GlassSurface';
 import classes from './Glass.module.css';
 
@@ -25,5 +26,6 @@ export type GlassFactory = PolymorphicFactory<{
 
 export const Glass = polymorphicFactory<GlassFactory>((props) => <GlassSurface {...props} />);
 Glass.classes = classes;
+Glass.varsResolver = varsResolver;
 Glass.displayName = 'Glass';
 Glass.Lens = GlassLens;

@@ -5,6 +5,7 @@ import {
   type GlassBaseProps,
   type GlassCssVariables,
   type GlassStylesNames,
+  varsResolver,
 } from './GlassSurface';
 import classes from './Glass.module.css';
 
@@ -31,4 +32,6 @@ export const GlassLens = polymorphicFactory<GlassLensFactory>((props) => (
   <GlassSurface {...(props as React.ComponentProps<typeof GlassSurface>)} lens />
 ));
 GlassLens.classes = classes;
+// The resolver reads only the props Glass and Glass.Lens share.
+GlassLens.varsResolver = varsResolver as unknown as typeof GlassLens.varsResolver;
 GlassLens.displayName = 'GlassLens';

@@ -167,7 +167,7 @@
       calc(var(--glass-bezel) * -0.5) rgb(0 0 0 / 14%);
 }
 
-.root[data-glass-mode='frosted'][data-tinted] {
+.root:where([data-glass-mode='frosted'][data-tinted]) {
   --glass-tint-opacity: 0.42;
 }
 
