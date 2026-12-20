@@ -103,11 +103,29 @@ function follow(place: () => boolean) {
 const important = (node: HTMLElement, rules: [string, string][]) =>
   rules.forEach(([property, value]) => node.style.setProperty(property, value, 'important'));
 
+// Whether the page paints `glass` before `self`, so `self` shows it: earlier in the document, or
+// holding it.
+const before = (glass: Element, self: Element | null) =>
+  !!self &&
+  glass !== self &&
+  !!(glass.compareDocumentPosition(self) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+// One copy of a scene as one glass sees it, and each element of the scene with its copy.
+interface Copying {
+  scene: HTMLElement;
+  self: Element | null;
+  pairs: WeakMap<Element, Element>;
+  // The elements scrolled away from their start, which a clone is not.
+  scrolled: Element[];
+}
+
 // A node of the copy and everything under it, in one pass: nothing is cloned to be thrown away.
-function copyNode(node: Node, root: boolean): Node | null {
+function copyNode(node: Node, at: Copying): Node | null {
   if (!(node instanceof Element)) return node.cloneNode(false);
   if (node instanceof HTMLScriptElement || node.hasAttribute('data-glass-copy')) return null;
   const copy = node.cloneNode(false) as Element;
+  at.pairs.set(node, copy);
+  if (node.scrollTop || node.scrollLeft) at.scrolled.push(node);
   copy.getAttributeNames().forEach((name) => {
     // An image keeps its source; a frame would load its page again, a film its sound.
     const source = name === 'src' || name === 'srcdoc';
@@ -115,18 +133,25 @@ function copyNode(node: Node, root: boolean): Node | null {
       copy.removeAttribute(name);
     }
   });
-  // A glass in the scene, this one included, keeps its box in the copy, empty and hidden: removed,
-  // it would let what follows it in the flow move up under the glass; whole, its label would be on
-  // the page twice.
-  if (!root && node instanceof HTMLElement && copy instanceof HTMLElement && node.matches(GLASS)) {
+  if (
+    node !== at.scene &&
+    node instanceof HTMLElement &&
+    copy instanceof HTMLElement &&
+    node.matches(GLASS)
+  ) {
     copy.removeAttribute('data-glass-mode');
-    important(copy, [
-      ['visibility', 'hidden'],
-      ['box-sizing', 'border-box'],
-      ['width', `${node.offsetWidth}px`],
-      ['height', `${node.offsetHeight}px`],
-    ]);
-    return copy;
+    // A glass painted before this one is behind it, as on Chromium: it shows flat, its veil, light
+    // and content without a copy of its own. This one and those painted after keep their box, empty
+    // and hidden: removed, what follows in the flow would move up under the glass.
+    if (!before(node, at.self)) {
+      important(copy, [
+        ['visibility', 'hidden'],
+        ['box-sizing', 'border-box'],
+        ['width', `${node.offsetWidth}px`],
+        ['height', `${node.offsetHeight}px`],
+      ]);
+      return copy;
+    }
   }
   if (copy instanceof HTMLMediaElement) {
     copy.muted = true;
@@ -141,17 +166,22 @@ function copyNode(node: Node, root: boolean): Node | null {
     }
   }
   node.childNodes.forEach((child) => {
-    const next = copyNode(child, false);
+    const next = copyNode(child, at);
     if (next) copy.appendChild(next);
   });
   return copy;
 }
 
-/** An inert, decorative copy of the scene: no glass, no script, nothing that exists or runs twice. */
-function copyScene(scene: HTMLElement) {
-  const copy = copyNode(scene, true) as HTMLElement;
-  // The copy fills the box that stands in for the scene's, wherever the scene's own rules put it.
+/** An inert, decorative copy of the scene, as one glass sees it: nothing exists or runs twice. */
+function copyScene(at: Copying) {
+  const copy = copyNode(at.scene, at) as HTMLElement;
+  // The copy fills the box that stands in for the scene's, wherever the scene's own rules put it;
+  // that box is placed from the scene's rectangle, which already holds the scene's transform.
   important(copy, [
+    ['transform', 'none'],
+    ['translate', 'none'],
+    ['rotate', 'none'],
+    ['scale', 'none'],
     ['position', 'absolute'],
     ['inset', '0'],
     ['margin', '0'],
@@ -162,12 +192,16 @@ function copyScene(scene: HTMLElement) {
   return copy;
 }
 
+// No colour at all: the keyword, or an alpha of zero, the fourth value of rgba() or after a slash.
+// Never a zero blue: rgb(0, 0, 0) is black.
+const CLEAR = /^transparent$|^rgba\((?:[^,]*,){3}\s*0(?:\.0*)?\s*\)$|\/\s*0(?:\.0*)?%?\s*\)$/;
+
 // The colour behind the scene. Under a copy of a scene with no background of its own, it keeps the
 // live page from showing through the glass unbent.
 function backdropColor(scene: HTMLElement) {
   for (let node = scene.parentElement; node; node = node.parentElement) {
     const color = getComputedStyle(node).backgroundColor;
-    if (color && !/^transparent$|[,/]\s*0\)$/.test(color)) return color;
+    if (color && !CLEAR.test(color)) return color;
   }
   return 'Canvas';
 }
@@ -177,6 +211,8 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
   box.setAttribute('data-glass-copy', '');
   box.style.cssText = 'display:block;position:absolute;contain:layout style';
   host.replaceChildren(box);
+  const self = host.closest(GLASS);
+  let pairs = new WeakMap<Element, Element>();
   let last = '';
   let copied = 0;
   let size = '';
@@ -199,7 +235,10 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
     copied = Date.now();
     size = measure();
     restyle();
-    box.replaceChildren(copyScene(scene));
+    const at: Copying = { scene, self, pairs: new WeakMap(), scrolled: [] };
+    box.replaceChildren(copyScene(at));
+    pairs = at.pairs;
+    at.scrolled.forEach(scrolls);
     if (again) {
       // An entrance played once: a new copy shows its end, not the entrance again.
       box.getAnimations?.({ subtree: true }).forEach((animation) => {
@@ -211,6 +250,16 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
       });
     }
   };
+
+  // A scroll inside the scene: the copy of what scrolled scrolls with it.
+  const scrolls = (target: EventTarget | null) => {
+    const copy = target instanceof Element ? pairs.get(target) : undefined;
+    if (copy) {
+      copy.scrollTop = (target as Element).scrollTop;
+      copy.scrollLeft = (target as Element).scrollLeft;
+    }
+  };
+  const onScroll = (event: Event) => scrolls(event.target);
 
   // By left and top, never a transform: Safari 27 bends a transformed copy in the wrong place.
   const place = () => {
@@ -230,13 +279,24 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
     return true;
   };
 
-  // What happens inside a glass (its layers, its light, its content, this copy) is not the scene,
-  // and neither is a style on something that only carries a glass, such as its drag handle.
+  // What changes the copy. Not a copy, nor what happens in a glass the copy holds empty, nor the
+  // light, layers or inline style of one it shows flat. A style on something that carries glasses,
+  // such as a drag handle, counts when one of them shows.
   const counts = (record: MutationRecord) => {
     const node = record.target instanceof Element ? record.target : record.target.parentElement;
-    const glass = node?.closest(GLASS);
-    if (!node || (glass && glass !== scene && scene.contains(glass))) return false;
-    return record.type !== 'attributes' || node === scene || !node.querySelector(GLASS);
+    if (!node || node.closest('[data-glass-copy]')) return false;
+    const glass = node.closest(GLASS);
+    if (glass && glass !== scene && scene.contains(glass)) {
+      const layer = node.closest('[aria-hidden="true"]');
+      const own =
+        node === glass ? record.attributeName === 'style' : layer?.parentElement === glass;
+      return before(glass, self) && !own;
+    }
+    if (record.type !== 'attributes' || record.attributeName !== 'style' || node === scene) {
+      return true;
+    }
+    const carried = Array.from(node.querySelectorAll(GLASS));
+    return carried.length === 0 || carried.some((item) => before(item, self));
   };
 
   const recopy = () => {
@@ -253,6 +313,7 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
   copy();
   place();
   const unfollow = follow(place);
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const sizes =
     typeof ResizeObserver === 'undefined'
       ? null
@@ -269,7 +330,11 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
       : new MutationObserver((records) => {
           // A colour scheme set on the root changes the colour behind the scene, not the scene.
           if (records.some((record) => record.target === document.documentElement)) restyle();
-          if (records.some(counts)) recopy();
+          // A change in the scene may also move the glass, with no event to say so.
+          if (records.some(counts)) {
+            recopy();
+            wake();
+          }
         });
   changes?.observe(scene, {
     subtree: true,
@@ -283,6 +348,7 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
   });
   return () => {
     unfollow();
+    document.removeEventListener('scroll', onScroll, { capture: true });
     sizes?.disconnect();
     changes?.disconnect();
     clearTimeout(timer);
@@ -292,8 +358,8 @@ function mirror(host: HTMLElement, scene: HTMLElement) {
 
 /**
  * Keeps an inert copy of `scene` inside the element that takes `ref`, placed so it lines up with
- * the real one: what a CSS `filter` bends where the engine has no SVG `backdrop-filter`. `active`
- * says there is a scene to copy.
+ * the real one: what a CSS `filter` bends where the engine has no SVG `backdrop-filter`. `enabled`
+ * says the engine needs it; the returned `active`, that there is also a scene to copy.
  */
 export function useGlassScene(scene: GlassScene | undefined, enabled: boolean) {
   const [element, setElement] = useState<HTMLElement | null>(null);
