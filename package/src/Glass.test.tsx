@@ -50,6 +50,32 @@ const surface = (container: HTMLElement) =>
 const angle = (container: HTMLElement) =>
   surface(container).style.getPropertyValue('--glass-angle');
 const frames = () => act(() => jest.advanceTimersByTime(50));
+const copyOf = (container: HTMLElement) =>
+  container.querySelector<HTMLElement>('.mantine-Glass-backdrop > [data-glass-copy]');
+// One box for the scene and one for everything else, the glass included.
+function place(scene: Partial<DOMRect>, glass: Partial<DOMRect>) {
+  jest.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(
+    this: HTMLElement
+  ) {
+    return { ...(this.dataset.testid === 'scene' ? scene : glass), toJSON: () => ({}) } as DOMRect;
+  });
+}
+const markup =
+  '<p id="line" onclick="run()">Behind</p><input type="radio" name="pick" checked>' +
+  '<iframe src="about:blank"></iframe><video autoplay src="film.mp4"></video>' +
+  '<img id="photo" src="photo.jpg" alt=""><script>window.ran = true</script>';
+function Scene({ children }: { children?: React.ReactNode }) {
+  const [scene, setScene] = React.useState<HTMLDivElement | null>(null);
+  return (
+    <div ref={setScene} id="scene" data-testid="scene">
+      <div data-testid="content" dangerouslySetInnerHTML={{ __html: markup }} />
+      <div data-testid="handle">
+        <Glass scene={scene}>Label</Glass>
+      </div>
+      {children}
+    </div>
+  );
+}
 // jsdom has no PointerEvent: a MouseEvent of the pointer type, with its pointerType.
 function pointer(type: string, init: MouseEventInit & { pointerType?: string } = {}) {
   const event = new MouseEvent(type, { bubbles: true, ...init });
@@ -63,6 +89,7 @@ describe('Glass', () => {
   afterEach(() => {
     jest.useRealTimers();
     jest.restoreAllMocks();
+    document.body.style.backgroundColor = '';
   });
 
   it('keeps the center neutral and bends the four edges inward', () => {
@@ -336,10 +363,157 @@ describe('Glass', () => {
     const root = container.querySelector('.mantine-GlassLens-root')!;
     expect(root).toHaveAttribute('data-glass-mode', 'lens');
     const backdrop = container.querySelector<HTMLElement>('.mantine-GlassLens-backdrop')!;
+    // Zoom, left and top from these: Safari bends a transformed copy in the wrong place.
     expect(backdrop.style.getPropertyValue('--glass-zoom')).toBe('2');
-    expect((backdrop.firstChild as HTMLElement).style.transform).toBe('translate(-40px, -12px)');
+    expect(backdrop.style.getPropertyValue('--glass-offset-x')).toBe('40px');
+    expect(backdrop.style.getPropertyValue('--glass-offset-y')).toBe('12px');
+    expect(container.querySelector('.mantine-GlassLens-surface [style*="transform"]')).toBeNull();
     expect(container.querySelector('filter')).not.toBeNull();
     expect(Glass.Lens).toBe(GlassLens);
+  });
+
+  it('refracts an inert copy of its scene where the engine cannot bend the page', () => {
+    canvas();
+    place(
+      { left: 10, top: 20, width: 400, height: 300 },
+      { left: 110, top: 60, width: 150, height: 60 }
+    );
+    document.body.style.backgroundColor = 'rgb(1, 2, 3)';
+    const { container } = render(<Scene />);
+    const root = container.querySelector('.mantine-Glass-root')!;
+    expect(root).toHaveAttribute('data-glass-mode', 'scene');
+    expect(container.querySelector('filter')).not.toBeNull();
+    const box = copyOf(container)!;
+    expect(box.closest('[inert][aria-hidden="true"]')).toBe(surface(container));
+    // Where the scene is, seen from the glass; by left and top, never a transform.
+    expect(box.style.left).toBe('-100px');
+    expect(box.style.top).toBe('-40px');
+    expect(box.style.transform).toBe('');
+    // Under the copy, the colour behind the scene: the live page never shows through unbent.
+    expect(box.style.backgroundColor).toBe('rgb(1, 2, 3)');
+    const copy = box.firstElementChild as HTMLElement;
+    expect(copy).toHaveTextContent('Behind');
+    expect(copy.style.getPropertyPriority('position')).toBe('important');
+    // Nothing that would exist, answer or run twice; the glass itself is not behind the glass.
+    expect(
+      box.querySelector('[id], [name], [onclick], [autoplay], script, iframe[src]')
+    ).toBeNull();
+    expect(box.querySelector('[data-glass-mode]')).toBeNull();
+    // The glass keeps its box in the copy, empty and hidden: the flow around it stays put and its
+    // label is not on the page twice.
+    const held = box.querySelector<HTMLElement>('.mantine-Glass-root')!;
+    expect(held).toBeEmptyDOMElement();
+    expect(held.style.getPropertyValue('visibility')).toBe('hidden');
+    expect(held.style.getPropertyPriority('width')).toBe('important');
+    expect(screen.getAllByText('Label')).toHaveLength(1);
+    expect(box.querySelector('img')).toHaveAttribute('src', 'photo.jpg');
+    expect(box.querySelector('video')!.muted).toBe(true);
+    expect(document.getElementById('line')).toBe(screen.getByTestId('content').firstElementChild);
+    expect(screen.getByTestId('content').querySelector('input')!.checked).toBe(true);
+    expect(screen.getByText('Label')).toBe(root);
+  });
+
+  it('follows the scene after the page moved, then rests', () => {
+    jest.useFakeTimers();
+    canvas();
+    place({ left: 10, top: 20 }, { left: 110, top: 60, width: 150, height: 60 });
+    const raf = jest.spyOn(window, 'requestAnimationFrame');
+    const { container } = render(<Scene />);
+    act(() => jest.advanceTimersByTime(500));
+    const box = copyOf(container)!;
+    expect(box.style.top).toBe('-40px');
+    const calls = raf.mock.calls.length;
+    act(() => jest.advanceTimersByTime(500));
+    expect(raf.mock.calls.length).toBe(calls);
+    // The page scrolled under a glass that stayed.
+    place({ left: 10, top: -180 }, { left: 110, top: 60, width: 150, height: 60 });
+    fireEvent.scroll(document);
+    frames();
+    expect(box.style.top).toBe('-240px');
+    act(() => jest.advanceTimersByTime(500));
+    const rested = raf.mock.calls.length;
+    act(() => jest.advanceTimersByTime(500));
+    expect(raf.mock.calls.length).toBe(rested);
+  });
+
+  it('copies the scene again when it changes, not for what happens in or around a glass', async () => {
+    jest.useFakeTimers();
+    canvas();
+    const { container } = render(<Scene />);
+    const settle = async () => {
+      // The observer answers in a microtask; the new copy waits for its turn.
+      await act(async () => {});
+      act(() => jest.advanceTimersByTime(300));
+    };
+    const first = copyOf(container)!.firstElementChild;
+    container.querySelector('.mantine-Glass-root')!.setAttribute('data-pressed', '');
+    surface(container).style.setProperty('--glass-angle', '10deg');
+    screen.getByTestId('handle').style.transform = 'translate(4px, 4px)';
+    await settle();
+    expect(copyOf(container)!.firstElementChild).toBe(first);
+    screen.getByTestId('content').querySelector('p')!.textContent = 'Changed';
+    await settle();
+    expect(copyOf(container)!.firstElementChild).not.toBe(first);
+    expect(copyOf(container)).toHaveTextContent('Changed');
+    expect(copyOf(container)!.children).toHaveLength(1);
+  });
+
+  it('frosts without a scene to copy, and removes the copy with the glass', () => {
+    canvas();
+    const empty = { current: null };
+    const none = render(<Glass scene={empty} />);
+    expect(none.container.querySelector('.mantine-Glass-root')).toHaveAttribute(
+      'data-glass-mode',
+      'frosted'
+    );
+    expect(none.container.querySelector('.mantine-Glass-backdrop')).toBeNull();
+    none.unmount();
+    const element = document.createElement('div');
+    document.body.appendChild(element);
+    for (const mode of ['frosted', 'refract'] as const) {
+      const forced = render(<Glass scene={element} mode={mode} />);
+      expect(forced.container.querySelector('.mantine-Glass-root')).toHaveAttribute(
+        'data-glass-mode',
+        mode
+      );
+      expect(forced.container.querySelector('[data-glass-copy]')).toBeNull();
+      forced.unmount();
+    }
+    const copied = render(<Glass scene={{ current: element }} />);
+    expect(copyOf(copied.container)).not.toBeNull();
+    copied.unmount();
+    expect(document.querySelector('[data-glass-copy]')).toBeNull();
+    element.remove();
+  });
+
+  it('gives the filter a new id for each new map or fringe outside Chromium', () => {
+    jest.useFakeTimers();
+    canvas(150, 90);
+    // In a fragment, as render() wraps the first: without it the first rerender would remount.
+    const { container, rerender } = render(<Custom dispersion={0} bezel={10} />);
+    const again = (props: Parameters<typeof Custom>[0]) =>
+      rerender(
+        <>
+          <Custom {...props} />
+        </>
+      );
+    frames();
+    const id = () => container.querySelector('filter')!.id;
+    const first = id();
+    expect(screen.getByTestId('shape').style.filter).toBe(`url(#${first})`);
+    // WebKit keeps the old graph under an id it has drawn.
+    again({ dispersion: 0, bezel: 20 });
+    frames();
+    const second = id();
+    expect(second).not.toBe(first);
+    again({ dispersion: 0.5, bezel: 20 });
+    frames();
+    expect(id()).not.toBe(second);
+    expect(screen.getByTestId('shape').style.filter).toBe(`url(#${id()})`);
+    const third = id();
+    again({ dispersion: 0.5, bezel: 20 });
+    frames();
+    expect(id()).toBe(third);
   });
 
   it('skips the map for zero refraction and when canvas is unavailable', () => {

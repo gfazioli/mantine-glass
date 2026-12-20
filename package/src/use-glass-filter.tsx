@@ -18,7 +18,11 @@ export interface UseGlassFilterOptions {
 interface Texture {
   url: string;
   shift: number;
+  /** A new number for each new map or shift */
+  version: number;
 }
+
+let minted = 0;
 
 // One colour matrix per channel: red, green, blue.
 const channels = [
@@ -104,7 +108,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
   radius,
   enabled = true,
 }: UseGlassFilterOptions = {}) {
-  const id = `glass-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const base = `glass-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [element, ref] = useState<T | null>(null);
   // 'flat': measured, and there is nothing to bend.
   const [texture, setTexture] = useState<Texture | 'flat' | null>(null);
@@ -150,7 +154,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
       last = key;
       try {
         const url = displacementMap(width, height, r, edge);
-        setTexture(!(shift > 0) ? 'flat' : url ? { url, shift } : null);
+        setTexture(!(shift > 0) ? 'flat' : url ? { url, shift, version: (minted += 1) } : null);
       } catch {
         // Canvas can be unavailable or restricted by the user's privacy settings.
         last = '';
@@ -181,11 +185,16 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
   // resizing the element. The same geometry costs two reads and no new map.
   useEffect(() => remeasure.current());
   const ready = active && texture !== 'flat' ? texture : null;
+  const fringe = unit(dispersion);
+  // WebKit keeps drawing the old map and scales when they change under the same id, until the
+  // element repaints: where the filter serves a CSS `filter`, each new graph gets a new id.
+  const id =
+    ready && !backdropSupported ? `${base}-${ready.version}-${Math.round(fringe * 1000)}` : base;
   return {
     id,
     ref,
     filter: ready ? `url(#${id})` : undefined,
-    defs: ready ? <Filter id={id} texture={ready} dispersion={unit(dispersion)} /> : null,
+    defs: ready ? <Filter id={id} texture={ready} dispersion={fringe} /> : null,
     /** Nothing to bend, by design: `refraction` 0 or a zero bezel. Not set while measuring */
     flat: enabled && (!active || texture === 'flat'),
     /** The engine refracts through the filter in `backdrop-filter`; `filter` works everywhere */

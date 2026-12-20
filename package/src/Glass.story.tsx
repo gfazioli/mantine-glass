@@ -30,6 +30,20 @@ export function Frosted() {
   );
 }
 
+/** Outside Chromium the glass bends an inert copy of the backdrop; in Chromium, the live page. */
+export function Scene() {
+  const [scene, setScene] = React.useState<HTMLDivElement | null>(null);
+  return (
+    <div
+      ref={setScene}
+      style={{ ...backdrop, position: 'relative', color: '#fff', fontSize: 56, fontWeight: 800 }}
+    >
+      Glass refracts
+      <Glass scene={scene} w={260} h={120} pos="absolute" />
+    </div>
+  );
+}
+
 export function Lens() {
   return (
     <div style={{ ...backdrop, position: 'relative' }}>
