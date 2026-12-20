@@ -8,8 +8,10 @@ export interface UseGlassFilterOptions {
   refraction?: number;
   /** Colour fringe in the bezel, from 0 to 1. @default 0.15 */
   dispersion?: number;
-  /** Corner radius in px; a string is read as a key that rebuilds the map when it changes, and the radius is then read from the element's CSS */
-  radius?: number | string;
+  /** Corner radius in px. Without it, the element's top-left border radius */
+  radius?: number;
+  /** Values that change the element's radius or bezel through CSS without resizing it; the map is rebuilt when one changes */
+  deps?: React.DependencyList;
   /** Skip measurement and texture generation. @default true */
   enabled?: boolean;
 }
@@ -18,7 +20,6 @@ interface Texture {
   width: number;
   height: number;
   url: string;
-  edge: number;
   shift: number;
 }
 
@@ -60,7 +61,6 @@ function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dis
             height={height}
             preserveAspectRatio="none"
             href={url}
-            xlinkHref={url}
             result="map"
           />
           {dispersion === 0 ? (
@@ -112,6 +112,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
   refraction = 0.6,
   dispersion = 0.15,
   radius,
+  deps,
   enabled = true,
 }: UseGlassFilterOptions = {}) {
   const id = `glass-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -119,47 +120,43 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
   const [texture, setTexture] = useState<Texture | null>(null);
   const strength = unit(refraction);
   const active = enabled && strength > 0 && (bezel === undefined || bezel > 0);
+  const depsKey = JSON.stringify(deps ?? []);
   useEffect(() => {
     if (!element || !active) {
       setTexture(null);
       return undefined;
     }
     let frame = 0;
+    let last = '';
     function measure(node: T) {
       const width = node.offsetWidth;
       const height = node.offsetHeight;
       const style = getComputedStyle(node);
       const band = bezel ?? (parseFloat(style.getPropertyValue('--glass-bezel')) || 22);
       if (!width || !height || !(band > 0)) {
+        last = '';
         setTexture(null);
         return;
       }
       const short = Math.min(width, height);
       const css = style.borderTopLeftRadius;
       const value = parseFloat(css) || 0;
-      const corner =
-        typeof radius === 'number' ? radius : css.endsWith('%') ? (value * short) / 100 : value;
+      const corner = radius ?? (css.endsWith('%') ? (value * short) / 100 : value);
       const r = Math.min(short / 2, Math.max(0, corner));
       // A third of the short side at most, so the middle third stays flat on small controls.
       const edge = Math.min(short / 3, band);
       // The rim shows the backdrop 2.2 bezels further in, never past the centre.
       const shift = Math.min(strength * 2.2 * edge, short / 2 - 1);
+      // The same geometry needs no new map: a window resize reaches every instance.
+      const key = `${width} ${height} ${r} ${edge} ${shift}`;
+      if (key === last) return;
+      last = key;
       try {
         const url = displacementMap(width, height, r, edge);
-        setTexture((prev) =>
-          url &&
-          prev?.url === url &&
-          prev.width === width &&
-          prev.height === height &&
-          prev.edge === edge &&
-          prev.shift === shift
-            ? prev
-            : url && shift > 0
-              ? { width, height, edge, url, shift }
-              : null
-        );
+        setTexture(url && shift > 0 ? { width, height, url, shift } : null);
       } catch {
         // Canvas can be unavailable or restricted by the user's privacy settings.
+        last = '';
         setTexture(null);
       }
     }
@@ -180,7 +177,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', schedule);
     };
-  }, [element, active, bezel, radius, strength]);
+  }, [element, active, bezel, radius, strength, depsKey]);
   const ready = active ? texture : null;
   return {
     id,

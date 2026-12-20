@@ -14,7 +14,7 @@ import {
   type StyleProp,
 } from '@mantine/core';
 import { useMergedRef, useReducedMotion } from '@mantine/hooks';
-import React, { useEffect, useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import type { GlassFactory, GlassProps } from './Glass';
 import type { GlassLensProps } from './GlassLens';
 import { GlassMediaVariables, isResponsive, toPx } from './GlassMediaVariables';
@@ -59,7 +59,7 @@ export interface GlassBaseProps extends BoxProps {
   autoContrast?: boolean;
 }
 
-export const glassDefaultProps = {
+const glassDefaultProps = {
   radius: 'xl',
   bezel: 22,
   refraction: 0.6,
@@ -79,29 +79,31 @@ const varsResolver = createVarsResolver<GlassFactory>(
         '--glass-bezel': responsive ? undefined : toPx(bezel as number | undefined),
         '--glass-frost': responsive ? undefined : toPx(frost as number | undefined),
         '--glass-tint': tint ? getThemeColor(tint, theme) : undefined,
+        // Declared for the Styles API, set by the stylesheet or the user, never by a prop.
         '--glass-tint-opacity': undefined,
-        '--glass-angle':
-          typeof specular === 'number' && Number.isFinite(specular) ? `${specular}deg` : undefined,
         '--glass-rim-size': undefined,
         '--glass-shadow': undefined,
         '--glass-color': undefined,
+        '--glass-angle':
+          typeof specular === 'number' && Number.isFinite(specular) ? `${specular}deg` : undefined,
       },
     };
   }
 );
 
 // CSS.supports alone also succeeds in engines that parse an SVG backdrop filter and ignore it.
-function useBackdropSupport(check: boolean) {
-  const [supported, setSupported] = useState(false);
-  useEffect(() => {
-    if (check) {
-      setSupported(
-        'chrome' in window && !!window.CSS?.supports?.('backdrop-filter', 'url(#glass)')
-      );
-    }
-  }, [check]);
-  return supported;
-}
+let backdropSupport: boolean | undefined;
+const detectBackdrop = () =>
+  (backdropSupport ??=
+    'chrome' in window && !!window.CSS?.supports?.('backdrop-filter', 'url(#glass)'));
+const subscribe = () => () => {};
+// Once per page; the server render and hydration see the frosted tier.
+const useBackdropSupport = (check: boolean) =>
+  useSyncExternalStore(
+    subscribe,
+    () => check && detectBackdrop(),
+    () => false
+  );
 
 type SurfaceProps = GlassProps &
   Partial<Pick<GlassLensProps, 'backdrop' | 'offsetX' | 'offsetY' | 'zoom'>> & {
@@ -156,13 +158,13 @@ export function GlassSurface(input: SurfaceProps) {
     attributes,
     varsResolver,
   });
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useReducedMotion();
   const supported = useBackdropSupport(!lens && mode === 'auto');
   const optics = useGlassFilter<HTMLSpanElement>({
     refraction,
     dispersion,
-    // Read from the element's CSS, which knows the breakpoint; the key rebuilds the map on change.
-    radius: JSON.stringify([radius, bezel]),
+    // Radius and bezel are read from the element's CSS, which knows the breakpoint.
+    deps: [radius, bezel],
     enabled: !unstyled && (lens || mode === 'refract' || (mode === 'auto' && supported)),
   });
   const [surface, setSurface] = useState<HTMLSpanElement | null>(null);

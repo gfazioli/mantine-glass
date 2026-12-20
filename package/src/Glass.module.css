@@ -1,7 +1,8 @@
-/* The light's angle is registered so its return to rest can ease. */
+/* The light's angle is registered so its return to rest can ease. Not inherited, so a change
+   restyles only the layers that draw the light, never the content or a lens's scene. */
 @property --glass-angle {
   syntax: '<angle>';
-  inherits: true;
+  inherits: false;
   initial-value: 320deg;
 }
 
@@ -130,11 +131,13 @@
   background: var(--glass-sheen), var(--glass-tint-layer, var(--glass-veil));
 
   /* The light: a lit lip and a soft crescent on the side that faces it, a weaker one opposite. */
-  box-shadow:
+  --glass-lit:
     inset 0 0 0 1px var(--glass-edge),
     inset calc(var(--glass-lx) * 1px) calc(var(--glass-ly) * 1px) 1px var(--glass-inner),
     inset calc(var(--glass-lx) * 8px) calc(var(--glass-ly) * 8px) 14px -2px var(--glass-glow),
     inset calc(var(--glass-lx) * -6px) calc(var(--glass-ly) * -6px) 12px -3px var(--glass-glow-far);
+
+  box-shadow: var(--glass-lit);
 }
 
 /* specular={false}: no rim and no glow; the hairline stays. */
@@ -156,10 +159,7 @@
   --glass-veil: var(--glass-veil-frosted);
 
   box-shadow:
-    inset 0 0 0 1px var(--glass-edge),
-    inset calc(var(--glass-lx) * 1px) calc(var(--glass-ly) * 1px) 1px var(--glass-inner),
-    inset calc(var(--glass-lx) * 8px) calc(var(--glass-ly) * 8px) 14px -2px var(--glass-glow),
-    inset calc(var(--glass-lx) * -6px) calc(var(--glass-ly) * -6px) 12px -3px var(--glass-glow-far),
+    var(--glass-lit),
     inset 0 0 calc(var(--glass-bezel) * 0.7) calc(var(--glass-bezel) * -0.1) var(--glass-inner),
     inset 0 calc(var(--glass-bezel) * -0.5) calc(var(--glass-bezel) * 0.8)
       calc(var(--glass-bezel) * -0.5) rgb(0 0 0 / 14%);
@@ -185,6 +185,13 @@
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
   transition: opacity 120ms ease;
+}
+
+/* The angle set on the root (a fixed light) or on the surface (a moving one) reaches the layers. */
+.surface,
+.tint,
+.rim {
+  --glass-angle: inherit;
 }
 
 /* The light eases back to rest; while it tracks, each frame sets the angle and nothing eases. */
@@ -261,8 +268,7 @@
 @media (prefers-reduced-motion: reduce) {
   .root,
   .root::after,
-  .rim,
-  .surface[data-specular-rest] {
+  .rim {
     transition: none;
   }
 
