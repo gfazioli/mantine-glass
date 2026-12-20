@@ -1,6 +1,5 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { displacementMap, RIM_SHIFT } from './displacement';
-import { unit } from './GlassMediaVariables';
+import { displacementMap, RIM_SHIFT, unit } from './displacement';
 import { useBackdropSupport } from './support';
 
 export interface UseGlassFilterOptions {
@@ -29,7 +28,6 @@ const channels = [
 ];
 
 function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dispersion: number }) {
-  const { url } = texture;
   // feDisplacementMap moves a pixel by scale × (channel − 0.5); the map's rim reaches RIM_SHIFT of that.
   const scale = texture.shift / RIM_SHIFT;
   return (
@@ -54,7 +52,7 @@ function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dis
           primitiveUnits="userSpaceOnUse"
           colorInterpolationFilters="sRGB"
         >
-          <feImage preserveAspectRatio="none" href={url} result="map" />
+          <feImage preserveAspectRatio="none" href={texture.url} result="map" />
           {dispersion === 0 ? (
             <feDisplacementMap
               in="SourceGraphic"

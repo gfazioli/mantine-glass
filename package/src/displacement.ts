@@ -1,3 +1,7 @@
+// A fraction from 0 to 1; anything else, NaN included, is 0.
+export const unit = (value: number) =>
+  Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : 0;
+
 // The bend profile, from 0 at the inner edge of the bezel to its full value at the rim (t = 1).
 const profile = (t: number) => 0.75 * (1 - Math.sqrt(1 - 0.985 * t * t)) + 0.25 * t * t;
 
