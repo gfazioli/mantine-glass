@@ -1,86 +1,132 @@
+import { Table } from '@mantine/core';
 import { InstallScript } from './components/InstallScript/InstallScript';
 import * as demos from './demos';
-
-## Try the glass
-
-Drag between the toolbar icons or grab the rim of the round button to move it across a letter. Watch the letter bend at the edge while the center stays sharp. Click an icon to select it or the plus button to advance. Use the arrow keys to move a focused control, or Shift + arrows for larger steps.
-
-<demos.Gallery />
-
-**Lens** filters a copy of this scene. **Live · auto** samples the actual page on supported Chromium browsers and uses frosted glass elsewhere. **Frosted** lets you compare the blur without refraction. Pause the scene to inspect the same edge in each mode. If the browser cannot paint backdrop blur, the tint and highlights remain visible. Choose Lens for predictable distortion over a known scene.
 
 ## Installation
 
 <InstallScript packages="@gfazioli/mantine-glass" />
 
-Import the stylesheet after Mantine core. For cascade layers, replace `styles.css` in the second import with `styles.layer.css`.
+After installation import package styles at the root of your application:
 
 ```tsx
-import '@mantine/core/styles.css';
 import '@gfazioli/mantine-glass/styles.css';
 ```
 
-## Live backdrop
+You can import styles within a layer `@layer mantine-glass` by importing `@gfazioli/mantine-glass/styles.layer.css` file.
 
-Glass renders a div by default. Change `component` to render a button or link with native attributes and ref forwarding. The content stays outside the filter, so text and controls remain sharp.
+```tsx
+import '@gfazioli/mantine-glass/styles.layer.css';
+```
 
-<Demo data={demos.button} />
+## Usage
 
-`mode="auto"` starts frosted during server rendering. After hydration it tries SVG backdrop filtering in Chromium. Force `mode="frosted"` to avoid canvas work, or use `mode="refract"` to test another browser. A browser may accept SVG backdrop syntax without applying it. Inspect `data-glass-mode` for the selected path, not as proof of pixel support.
+`Glass` is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe; the middle stays flat, so whatever sits on the glass reads. A rim of light follows the pointer. Drag the tab bar or the round button across the type:
 
-## Optics
+<Demo data={demos.usage} />
+
+The content is a direct child of the root, so `Glass` can wrap anything and keep its layout. The scene above keeps its colours in both color schemes, so the demo sets the content colour by hand with `c="white"`.
+
+## Configurator
 
 <Demo data={demos.configurator} />
 
-* `bezel` sets the width of the bent edge in pixels. It is capped at half the shortest side.
-* `refraction` controls how far the edge samples inward. Set it or the bezel to zero to skip the map.
-* `dispersion` separates RGB samples. Zero uses one displacement pass instead of three.
-* `frost` is the blur in pixels, normally zero with refraction and 12 for the fallback. `tint` accepts Mantine colors or CSS colors.
-* `specular` follows the pointer by default. Use `position` on moving surfaces, `static` for a fixed angle, or `false` to remove the rim.
+- `bezel`: the width in px of the band that bends. Past it the glass is flat. It never takes more than a third of the short side, so a small button keeps a flat middle.
+- `refraction`: how far the bezel bends the page, from 0 (a flat pane) to 1. At the edge, the glass shows what is 2.2 bezels further in, and never past the centre.
+- `dispersion`: the colour fringe, from 0 to 1. Blue bends most, as in real glass. At 0 the filter runs one displacement pass instead of three.
+- `frost`: blur in px. The default, 2, keeps text on the glass readable over busy type; 0 gives a perfectly sharp middle.
+- `tint`: a theme colour or any CSS colour, laid over the glass at 30%. Without it the glass has a neutral veil of the color scheme.
+- `radius`, `bezel` and `frost` are responsive: pass an object of breakpoints, as with any Mantine style prop.
 
-## Known backdrop
+## Browser support
 
-`Glass.Lens` uses an ordinary SVG filter on a decorative copy, without relying on SVG support in backdrop-filter. The lens samples from `offsetX` and `offsetY` relative to the scene origin. The copy must have the same dimensions as the scene, even if the lens is smaller. `zoom` scales around the lens center.
+True refraction of the live page needs an SVG filter inside `backdrop-filter`, which only Chromium-based browsers paint today (Chrome, Edge, Brave, Arc, Dia, Opera). Everywhere else, and on the server render and the first paint, `Glass` uses its frosted tier: a designed look with a stronger veil and blur and a drawn bezel, never a broken one. `Glass.Lens` refracts in every engine, because it bends a copy of the scene it owns.
 
-```tsx
-import { Glass } from '@gfazioli/mantine-glass';
+<Demo data={demos.tiers} />
 
-function Magnifier() {
-  const scene = <img src="/landscape.jpg" alt="" width={320} height={200} />;
-  return (
-    <div style={{ position: 'relative', width: 320, height: 200 }}>
-      {scene}
-      <Glass.Lens
-        pos="absolute" left={80} top={40} w={120} h={120} radius={60}
-        offsetX={80} offsetY={40} zoom={1.5} backdrop={scene}
-      />
-    </div>
-  );
-}
-```
+<Table striped withTableBorder withColumnBorders verticalSpacing="sm" my="md">
+  <Table.Thead>
+    <Table.Tr>
+      <Table.Th>Tier</Table.Th>
+      <Table.Th>Where</Table.Th>
+      <Table.Th>What it paints</Table.Th>
+    </Table.Tr>
+  </Table.Thead>
+  <Table.Tbody>
+    <Table.Tr>
+      <Table.Td>refract</Table.Td>
+      <Table.Td>Chromium, with mode auto</Table.Td>
+      <Table.Td>The page behind, through the refraction filter, a little frost and saturation</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>frosted</Table.Td>
+      <Table.Td>Safari, Firefox, the server render and the first paint, or mode frosted</Table.Td>
+      <Table.Td>The page behind, blurred by frost plus 10px, a thicker veil and a drawn bezel</Table.Td>
+    </Table.Tr>
+    <Table.Tr>
+      <Table.Td>lens</Table.Td>
+      <Table.Td>Glass.Lens, every engine</Table.Td>
+      <Table.Td>A copy of the scene you pass, through the same filter</Table.Td>
+    </Table.Tr>
+  </Table.Tbody>
+</Table>
 
-Keep the copy non-interactive and avoid duplicate IDs. It is inert and hidden from assistive technology. Keep meaningful descriptions and actions in the original scene or in the children of Glass.
+The tier in use is on the root as `data-glass-mode`. In Chromium the glass is frosted for its first frames, until it has measured itself and built its map: the map depends on the element's size, so it cannot be rendered on the server.
 
-## Custom filters
+`mode="frosted"` forces the blur everywhere. Use it for a full-width panel, or over a backdrop that animates all the time: in the refract tier the filter runs again over the element on every frame the page behind it changes.
 
-`useGlassFilter` returns a unique `id`, measurement `ref`, SVG `defs` and a ready-to-use CSS `filter`. Render the definitions once. Apply the filter to the pixels you want to distort, not to the foreground controls. Pass `enabled: false` to suspend measurement.
+## As a button, a link, a tab list
 
-```tsx
-import { useGlassFilter } from '@gfazioli/mantine-glass';
+`Glass` is polymorphic. With `component="button"` or `component="a"`, or `mod="interactive"` on another element, it gets hover, press and focus states, and a disabled look; with `component={Tabs.List}` it becomes the tab list itself.
 
-function CustomLens() {
-  const { ref, defs, filter } = useGlassFilter({ bezel: 28, dispersion: 0.2 });
-  return (
-    <>
-      {defs}
-      <div ref={ref} style={{ width: 180, height: 180, borderRadius: '50%', overflow: 'hidden' }}>
-        <img src="/landscape.jpg" alt="Mountain lake" width={180} height={180} style={{ filter }} />
-      </div>
-    </>
-  );
-}
-```
+<Demo data={demos.polymorphic} />
 
-## Rendering and accessibility
+The states never use `opacity`: see the note on opacity below.
 
-The map is generated locally from geometry, not a screenshot. Identical dimensions, corner radius and bezel share a bounded texture cache. Allow PNG data URLs in your image policy for SVG maps. If canvas is unavailable, Glass falls back to blur and Lens keeps its supplied scene. Check text contrast over the brightest part of the background; the decorative layers are hidden in forced colors.
+## The light
+
+`specular` decides where the rim light comes from. The lit side of the rim and a soft glow inside it face the light.
+
+- `pointer`, the default: the pointer, anywhere in the window. When it leaves the window, the light eases back to the upper left. On a device that cannot hover, it behaves as `position`.
+- `position`: a lamp above the page, so the light turns as the element scrolls.
+- a number: a fixed angle in degrees, 0 pointing up, clockwise. To sweep the light with an element you move, compute the angle from its position.
+- `false`: no rim and no glow.
+
+<Demo data={demos.specular} />
+
+All the glasses on a page share one pointer listener and one scroll listener, which update the light at most once per frame and skip glasses that are off screen. Nothing runs between events.
+
+## Frost, tint and autoContrast
+
+Glass cannot know the colour behind it, so it keeps the text colour of the color scheme and adjusts the glass instead. `autoContrast` (by default `theme.autoContrast`) raises the neutral veil until that text keeps 4.5:1 over any backdrop. It has no effect with `tint`, and it cannot help a custom `c`: over art with fixed colours, set the content colour yourself.
+
+<Demo data={demos.readability} />
+
+## Glass.Lens
+
+`Glass.Lens` takes the same props as `Glass`, except `mode`, and refracts a copy of the scene you pass as `backdrop` instead of the live page. Use it for a hero, an image magnifier, or any surface whose backdrop you own. Give the copy the scene's size, and tell the lens where it sits in the scene with `offsetX` and `offsetY`; `zoom` magnifies around the lens centre. The lens does not measure its own position, so over a fluid layout pass it in.
+
+<Demo data={demos.lens} />
+
+The copy is decorative: pass an image, or markup without ids or controls.
+
+## The filter for your own elements
+
+`useGlassFilter()` builds the same filter for any element shaped as a rounded rectangle: the map follows its size and its top-left corner radius. Attach `ref` to the element, render `defs` once, and use `filter` in its `backdrop-filter` (or `filter`). `filter` is undefined until the element has been measured; give a fallback for that frame and for engines that cannot refract.
+
+<Demo data={demos.hook} />
+
+## Opacity and other things that flatten the glass
+
+In Chromium, an ancestor with `opacity` below 1, a `filter`, a `mask`, a `mix-blend-mode` or its own `backdrop-filter` cuts the glass off from the page behind it: the glass shows nothing bent and nothing blurred. Inside a Mantine `Transition` that fades (a Popover, a Menu, a Modal), the glass stays flat until the fade ends. A `transform` on an ancestor is fine.
+
+## Accessibility
+
+`Glass` adds no tab stop and no keyboard handling of its own: a button stays a button. The optical layers are `aria-hidden` and `inert`. The focus ring is Mantine's, with a halo under it so it reads on a busy backdrop. With `forced-colors: active` the optical layers are hidden and the root gets a plain outline.
+
+## Reduced motion
+
+When the system asks for reduced motion, the light stays at rest (or at the angle you pass), no listener is attached, and the hover, press and return-to-rest transitions switch without animating.
+
+## Styles API
+
+<Demo data={demos.stylesApi} />
