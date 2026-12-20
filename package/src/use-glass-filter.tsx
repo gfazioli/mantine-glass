@@ -1,5 +1,6 @@
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { displacementMap, RIM_SHIFT } from './displacement';
+import { useBackdropSupport } from './support';
 
 export interface UseGlassFilterOptions {
   /** Width in px of the band where the surface bends; at most a third of the short side. Without it, the element's `--glass-bezel`, else 22 */
@@ -10,8 +11,6 @@ export interface UseGlassFilterOptions {
   dispersion?: number;
   /** Corner radius in px. Without it, the element's top-left border radius */
   radius?: number;
-  /** Values that change the element's radius or bezel through CSS without resizing it; the map is rebuilt when one changes */
-  deps?: React.DependencyList;
   /** Skip measurement and texture generation. @default true */
   enabled?: boolean;
 }
@@ -105,22 +104,23 @@ function Filter({ id, texture, dispersion }: { id: string; texture: Texture; dis
 /**
  * Builds the refraction filter for an element: attach `ref` to the element whose size the map
  * follows, render `defs` once, and use `filter` (a `url(#id)`, or undefined until the map exists)
- * in a `backdrop-filter` or `filter`.
+ * in a `filter` (every engine) or a `backdrop-filter` (where `backdropSupported`).
  */
 export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
   bezel,
   refraction = 0.6,
   dispersion = 0.15,
   radius,
-  deps,
   enabled = true,
 }: UseGlassFilterOptions = {}) {
   const id = `glass-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [element, ref] = useState<T | null>(null);
-  const [texture, setTexture] = useState<Texture | null>(null);
+  // 'flat': measured, and there is nothing to bend.
+  const [texture, setTexture] = useState<Texture | 'flat' | null>(null);
+  const backdropSupported = useBackdropSupport();
+  const remeasure = useRef(() => {});
   const strength = unit(refraction);
   const active = enabled && strength > 0 && (bezel === undefined || bezel > 0);
-  const depsKey = JSON.stringify(deps ?? []);
   useEffect(() => {
     if (!element || !active) {
       setTexture(null);
@@ -132,10 +132,16 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
       const width = node.offsetWidth;
       const height = node.offsetHeight;
       const style = getComputedStyle(node);
-      const band = bezel ?? (parseFloat(style.getPropertyValue('--glass-bezel')) || 22);
-      if (!width || !height || !(band > 0)) {
+      const cssBezel = parseFloat(style.getPropertyValue('--glass-bezel'));
+      const band = bezel ?? (Number.isFinite(cssBezel) ? cssBezel : 22);
+      if (!width || !height) {
         last = '';
         setTexture(null);
+        return;
+      }
+      if (!(band > 0)) {
+        last = '';
+        setTexture('flat');
         return;
       }
       const short = Math.min(width, height);
@@ -153,7 +159,7 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
       last = key;
       try {
         const url = displacementMap(width, height, r, edge);
-        setTexture(url && shift > 0 ? { width, height, url, shift } : null);
+        setTexture(!(shift > 0) ? 'flat' : url ? { width, height, url, shift } : null);
       } catch {
         // Canvas can be unavailable or restricted by the user's privacy settings.
         last = '';
@@ -167,22 +173,31 @@ export function useGlassFilter<T extends HTMLElement = HTMLDivElement>({
         measure(element);
       });
     };
+    remeasure.current = schedule;
     measure(element);
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     observer?.observe(element, { box: 'border-box' });
     // A breakpoint can change the bezel or the radius without changing the box.
     window.addEventListener('resize', schedule);
     return () => {
+      remeasure.current = () => {};
       observer?.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('resize', schedule);
     };
-  }, [element, active, bezel, radius, strength, depsKey]);
-  const ready = active ? texture : null;
+  }, [element, active, bezel, radius, strength]);
+  // After every render: a prop, a class or a style can change the radius or the bezel without
+  // resizing the element. The same geometry costs two reads and no new map.
+  useEffect(() => remeasure.current());
+  const ready = active && texture !== 'flat' ? texture : null;
   return {
     id,
     ref,
     filter: ready ? `url(#${id})` : undefined,
     defs: ready ? <Filter id={id} texture={ready} dispersion={unit(dispersion)} /> : null,
+    /** Nothing to bend, by design: `refraction` 0 or a zero bezel. Not set while measuring */
+    flat: enabled && (!active || texture === 'flat'),
+    /** The engine refracts through the filter in `backdrop-filter`; `filter` works everywhere */
+    backdropSupported,
   };
 }

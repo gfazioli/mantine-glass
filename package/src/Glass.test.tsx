@@ -104,7 +104,8 @@ describe('Glass', () => {
     expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
   });
 
-  it('rebuilds the map when a dependency changes the bezel through CSS', () => {
+  it('checks the map again after a render that changes the bezel through CSS', () => {
+    jest.useFakeTimers();
     canvas(150, 90);
     let bezel = '10px';
     jest.spyOn(window, 'getComputedStyle').mockImplementation(
@@ -115,27 +116,63 @@ describe('Glass', () => {
         }) as unknown as CSSStyleDeclaration
     );
     function Harness() {
-      const [dep, setDep] = React.useState('a');
       const [, force] = React.useState(0);
       return (
         <>
-          <Custom dispersion={0} deps={[dep]} />
+          <Custom dispersion={0} />
           <button type="button" onClick={() => force((n) => n + 1)}>
             render
-          </button>
-          <button type="button" onClick={() => setDep('b')}>
-            change
           </button>
         </>
       );
     }
     const { container } = render(<Harness />);
+    frames();
     expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
+    // A class swap: the CSS changes, the box does not.
     bezel = '20px';
     fireEvent.click(screen.getByText('render'));
-    expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 10) / RIM_SHIFT);
-    fireEvent.click(screen.getByText('change'));
+    frames();
     expect(scales(container)[0]).toBeCloseTo((0.6 * 2.2 * 20) / RIM_SHIFT);
+  });
+
+  it('keeps the refract tier for a flat pane: refraction 0, or a zero bezel', () => {
+    canvas();
+    const flat = render(<Glass mode="refract" refraction={0} />);
+    expect(flat.container.querySelector('.mantine-Glass-root')).toHaveAttribute(
+      'data-glass-mode',
+      'refract'
+    );
+    expect(flat.container.querySelector('filter')).toBeNull();
+    flat.unmount();
+    // jsdom does not inherit custom properties: hand the surface the root's --glass-bezel.
+    jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (name: string) => (name === '--glass-bezel' ? '0px' : ''),
+      borderTopLeftRadius: '12px',
+    } as unknown as CSSStyleDeclaration);
+    const zero = render(<Glass mode="refract" bezel={0} />);
+    expect(zero.container.querySelector('.mantine-Glass-root')).toHaveAttribute(
+      'data-glass-mode',
+      'refract'
+    );
+    expect(zero.container.querySelector('filter')).toBeNull();
+  });
+
+  it('reads a zero bezel from CSS as zero, not as missing', () => {
+    canvas(150, 90);
+    jest.spyOn(window, 'getComputedStyle').mockReturnValue({
+      getPropertyValue: (name: string) => (name === '--glass-bezel' ? '0px' : ''),
+      borderTopLeftRadius: '12px',
+    } as unknown as CSSStyleDeclaration);
+    function Flat() {
+      const { ref, filter, flat } = useGlassFilter<HTMLDivElement>({ dispersion: 0 });
+      return (
+        <div ref={ref} data-testid="flat" data-flat={String(flat)} data-filter={filter ?? ''} />
+      );
+    }
+    render(<Flat />);
+    expect(screen.getByTestId('flat')).toHaveAttribute('data-flat', 'true');
+    expect(screen.getByTestId('flat')).toHaveAttribute('data-filter', '');
   });
 
   it('forwards a polymorphic ref and keeps the content outside the optical layers', async () => {

@@ -9,7 +9,9 @@ import { useGlassFilter } from '@gfazioli/mantine-glass';
 import { Backdrop } from './Backdrop';
 
 function Demo() {
-  const { ref, filter, defs } = useGlassFilter({ bezel: 28, refraction: 0.7 });
+  const { ref, filter, defs, backdropSupported } = useGlassFilter({ bezel: 28, refraction: 0.7 });
+  // Chromium refracts the page behind; other engines, and the first frame, get a blur.
+  const backdrop = backdropSupported && filter ? \`\${filter} blur(1px)\` : 'blur(12px)';
 
   return (
     <Backdrop>
@@ -21,9 +23,8 @@ function Demo() {
           height: 130,
           borderRadius: 40,
           border: '1px solid rgb(255 255 255 / 40%)',
-          // Until the map exists, or where the engine cannot refract, a blur.
-          backdropFilter: filter ?? 'blur(12px)',
-          WebkitBackdropFilter: filter ? undefined : 'blur(12px)',
+          backdropFilter: backdrop,
+          WebkitBackdropFilter: backdrop,
         }}
       />
     </Backdrop>
@@ -32,7 +33,9 @@ function Demo() {
 `;
 
 function Demo() {
-  const { ref, filter, defs } = useGlassFilter({ bezel: 28, refraction: 0.7 });
+  const { ref, filter, defs, backdropSupported } = useGlassFilter({ bezel: 28, refraction: 0.7 });
+  // Chromium refracts the page behind; other engines, and the first frame, get a blur.
+  const backdrop = backdropSupported && filter ? `${filter} blur(1px)` : 'blur(12px)';
 
   return (
     <Backdrop>
@@ -44,8 +47,8 @@ function Demo() {
           height: 130,
           borderRadius: 40,
           border: '1px solid rgb(255 255 255 / 40%)',
-          backdropFilter: filter ?? 'blur(12px)',
-          WebkitBackdropFilter: filter ? undefined : 'blur(12px)',
+          backdropFilter: backdrop,
+          WebkitBackdropFilter: backdrop,
         }}
       />
     </Backdrop>

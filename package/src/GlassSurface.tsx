@@ -14,10 +14,11 @@ import {
   type StyleProp,
 } from '@mantine/core';
 import { useMergedRef, useReducedMotion } from '@mantine/hooks';
-import React, { useState, useSyncExternalStore } from 'react';
+import React, { useState } from 'react';
 import type { GlassFactory, GlassProps } from './Glass';
 import type { GlassLensProps } from './GlassLens';
 import { GlassMediaVariables, isResponsive, toPx } from './GlassMediaVariables';
+import { useBackdropSupport } from './support';
 import { useGlassFilter } from './use-glass-filter';
 import { useGlassLight } from './use-glass-light';
 import classes from './Glass.module.css';
@@ -91,20 +92,6 @@ const varsResolver = createVarsResolver<GlassFactory>(
   }
 );
 
-// CSS.supports alone also succeeds in engines that parse an SVG backdrop filter and ignore it.
-let backdropSupport: boolean | undefined;
-const detectBackdrop = () =>
-  (backdropSupport ??=
-    'chrome' in window && !!window.CSS?.supports?.('backdrop-filter', 'url(#glass)'));
-const subscribe = () => () => {};
-// Once per page; the server render and hydration see the frosted tier.
-const useBackdropSupport = (check: boolean) =>
-  useSyncExternalStore(
-    subscribe,
-    () => check && detectBackdrop(),
-    () => false
-  );
-
 type SurfaceProps = GlassProps &
   Partial<Pick<GlassLensProps, 'backdrop' | 'offsetX' | 'offsetY' | 'zoom'>> & {
     lens?: boolean;
@@ -164,7 +151,6 @@ export function GlassSurface(input: SurfaceProps) {
     refraction,
     dispersion,
     // Radius and bezel are read from the element's CSS, which knows the breakpoint.
-    deps: [radius, bezel],
     enabled: !unstyled && (lens || mode === 'refract' || (mode === 'auto' && supported)),
   });
   const [surface, setSurface] = useState<HTMLSpanElement | null>(null);
@@ -172,7 +158,8 @@ export function GlassSurface(input: SurfaceProps) {
   useGlassLight(surface, specular, reduceMotion);
   const tinted = !!tint;
   const light = specular === false ? undefined : typeof specular === 'number' ? 'fixed' : specular;
-  const tier = lens ? 'lens' : optics.filter ? 'refract' : 'frosted';
+  // Refract once the map exists, or at once when there is nothing to bend; frosted until then.
+  const tier = lens ? 'lens' : optics.filter || optics.flat ? 'refract' : 'frosted';
   return (
     <Box
       {...getStyles('root', { focusable: true })}
