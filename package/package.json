@@ -1,6 +1,6 @@
 {
   "name": "@gfazioli/mantine-glass",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A Mantine surface that bends what is behind it, inspired by Apple's Liquid Glass: a refracting bezel with a colour fringe and a rim light that follows the pointer, in Chromium and, through a copy of the scene, in Safari and Firefox; plus Glass.Lens.",
   "homepage": "https://gfazioli.github.io/mantine-glass/",
   "packageManager": "yarn@4.0.1",
