@@ -1,0 +1,1083 @@
+# @gfazioli/mantine-glass
+
+> A Mantine surface that bends what is behind it, inspired by Apple's Liquid Glass: a refracting bezel with a colour fringe and a rim light that follows the pointer, in Chromium and, through a copy of the scene, in Safari and Firefox; plus Glass.Lens.
+
+- Version: 1.0.1
+- Install: `npm install @gfazioli/mantine-glass`
+- Import: `import { Glass } from '@gfazioli/mantine-glass';`
+- Styles, required once at the root of the application, after `@mantine/core/styles.css`: `import '@gfazioli/mantine-glass/styles.css';`
+- Requires: @mantine/core >=9.0.0, @mantine/hooks >=9.0.0, react ^18.x || ^19.x, react-dom ^18.x || ^19.x
+- Documentation: https://gfazioli.github.io/mantine-glass/
+- Source: https://github.com/gfazioli/mantine-glass
+
+## Installation
+
+```bash
+npm install @gfazioli/mantine-glass
+```
+
+After installation import package styles at the root of your application:
+
+```tsx
+import '@gfazioli/mantine-glass/styles.css';
+```
+
+You can import styles within a layer `@layer mantine-glass` by importing `@gfazioli/mantine-glass/styles.layer.css` file.
+
+```tsx
+import '@gfazioli/mantine-glass/styles.layer.css';
+```
+
+## Usage
+
+`Glass` is a surface that bends what is behind it instead of only blurring it, inspired by Apple's Liquid Glass. Near its edge, in a band called the bezel, the page folds inward with a thin colour fringe; the middle stays flat, so whatever sits on the glass reads. A rim of light follows the pointer. Drag the tab bar or the round button across the type:
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Glass } from '@gfazioli/mantine-glass';
+import { Draggable } from './Draggable';
+import classes from './Usage.module.css';
+
+const cards = [
+  ['Aurora', '#ff6b6b', '#c2255c'],
+  ['Lagoon', '#339af0', '#1864ab'],
+  ['Meadow', '#51cf66', '#087f5b'],
+  ['Ember', '#fcc419', '#e8590c'],
+  ['Orchid', '#cc5de8', '#5f3dc4'],
+  ['Glacier', '#22b8cf', '#364fc7'],
+];
+
+const tabs = [
+  ['Home', 'M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z'],
+  ['Search', 'M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14M20 20l-3.5-3.5'],
+  ['Favorites', 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
+  ['Profile', 'M12 4a4 4 0 1 0 0 8a4 4 0 1 0 0-8M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5'],
+];
+
+// Across the lower half of the headline, whose size follows the stage (clamp(52px, 10cqw, 96px)).
+const barTop = (w: number) => 22 + Math.min(96, Math.max(52, w * 0.1)) * 0.62;
+
+function Icon({ path, size = 26 }: { path: string; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
+function Demo() {
+  const [selected, setSelected] = useState(0);
+  // The element behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div className={classes.stage} ref={setScene}>
+      <div className={classes.headline}>
+        Bend <em>light,</em> not <em>pixels</em>
+      </div>
+      <div className={classes.cards}>
+        {cards.map(([name, from, to]) => (
+          <span key={name} className={classes.card}
+            style={{ background: `linear-gradient(140deg, ${from}, ${to})` }}>
+            <strong>{name}</strong>
+            <i />
+            <i />
+          </span>
+        ))}
+      </div>
+      <div className={classes.footline}>
+        drag me <b>over the type</b>
+      </div>
+
+      <Draggable label="Glass tab bar" initial={(w) => ({ x: (w - 336) / 2 - 40, y: barTop(w) })}>
+        <Glass className={classes.bar} radius={35} c="white" scene={scene}>
+          <span className={classes.selected}
+            style={{ transform: `translateX(${selected * 100}%)` }} />
+          {tabs.map(([label, path], index) => (
+            <button key={label} type="button" className={classes.tab} aria-label={label}
+              aria-pressed={selected === index} onClick={() => setSelected(index)}>
+              <Icon path={path} />
+            </button>
+          ))}
+        </Glass>
+      </Draggable>
+
+      <Draggable label="Glass button" initial={(w) => ({ x: w * 0.66, y: 250 })}>
+        <Glass className={classes.knob} radius={46} c="white" scene={scene}>
+          <Icon path="M12 5v14M5 12h14" size={32} />
+        </Glass>
+      </Draggable>
+    </div>
+  );
+}
+```
+
+`Draggable.tsx`:
+
+```tsx
+import React, { useEffect, useRef, useState } from 'react';
+import classes from './Usage.module.css';
+
+interface DraggableProps {
+  /** Accessible name of the group */
+  label: string;
+  /** Initial position, from the stage's width */
+  initial: (stageWidth: number) => { x: number; y: number };
+  children: React.ReactNode;
+}
+
+const INSET = 6;
+
+// A piece the pointer drags (after 4px) and the arrow keys move (12px, 32px with Shift),
+// clamped inside its stage, the nearest positioned parent.
+export function Draggable({ label, initial, children }: DraggableProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
+  const drag = useRef<{
+    id: number;
+    dx: number;
+    dy: number;
+    x0: number;
+    y0: number;
+    moved: boolean;
+  }>(null);
+
+  const clamp = (x: number, y: number) => {
+    const node = ref.current;
+    const stage = node?.offsetParent as HTMLElement | null;
+    if (!node || !stage) return { x, y };
+    return {
+      x: Math.min(Math.max(INSET, x), stage.clientWidth - node.offsetWidth - INSET),
+      y: Math.min(Math.max(INSET, y), stage.clientHeight - node.offsetHeight - INSET),
+    };
+  };
+
+  useEffect(() => {
+    const stage = ref.current?.offsetParent as HTMLElement | null;
+    if (!stage) return undefined;
+    const start = initial(stage.clientWidth);
+    setPosition(clamp(start.x, start.y));
+    const observer = new ResizeObserver(() => setPosition((p) => p && clamp(p.x, p.y)));
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      className={classes.piece}
+      role="group"
+      tabIndex={0}
+      aria-label={`${label}. Drag, or move with the arrow keys.`}
+      style={{
+        transform: position ? `translate(${position.x}px, ${position.y}px)` : undefined,
+        visibility: position ? undefined : 'hidden',
+      }}
+      onPointerDown={(event) => {
+        if (!position || event.button !== 0) return;
+        delete event.currentTarget.dataset.dragged;
+        drag.current = {
+          id: event.pointerId,
+          dx: event.clientX - position.x,
+          dy: event.clientY - position.y,
+          x0: event.clientX,
+          y0: event.clientY,
+          moved: false,
+        };
+      }}
+      onPointerMove={(event) => {
+        const state = drag.current;
+        if (!state || state.id !== event.pointerId) return;
+        if (!state.moved && Math.hypot(event.clientX - state.x0, event.clientY - state.y0) < 4) {
+          return;
+        }
+        if (!state.moved) {
+          state.moved = true;
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }
+        setPosition(clamp(event.clientX - state.dx, event.clientY - state.dy));
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onPointerCancel={() => {
+        drag.current = null;
+      }}
+      onLostPointerCapture={(event) => {
+        // Capture is taken only once the pointer has moved: the click that follows is not a tab's.
+        event.currentTarget.dataset.dragged = '';
+      }}
+      onClickCapture={(event) => {
+        if (event.currentTarget.dataset.dragged !== undefined) event.stopPropagation();
+        delete event.currentTarget.dataset.dragged;
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || !position) return;
+        const step = event.shiftKey ? 32 : 12;
+        const moves: Record<string, [number, number]> = {
+          ArrowLeft: [-step, 0],
+          ArrowRight: [step, 0],
+          ArrowUp: [0, -step],
+          ArrowDown: [0, step],
+        };
+        const move = moves[event.key];
+        if (!move) return;
+        event.preventDefault();
+        setPosition(clamp(position.x + move[0], position.y + move[1]));
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+```
+
+`Usage.module.css`:
+
+```scss
+.stage {
+  position: relative;
+  height: 400px;
+  overflow: hidden;
+  border-radius: var(--mantine-radius-lg);
+  container-type: inline-size;
+  user-select: none;
+  touch-action: none;
+  color: #fff;
+  background:
+    repeating-linear-gradient(0deg, #ffffff1a 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(90deg, #ffffff1a 0 1px, transparent 1px 28px),
+    radial-gradient(60% 70% at 12% 18%, #ff6b9d, transparent 60%),
+    radial-gradient(55% 65% at 88% 12%, #ffd43b, transparent 58%),
+    radial-gradient(60% 80% at 78% 92%, #22d3ee, transparent 60%),
+    radial-gradient(60% 70% at 18% 95%, #7c5cff, transparent 62%),
+    linear-gradient(135deg, #3b2bd6, #0b6bcb);
+}
+
+.headline,
+.footline {
+  position: absolute;
+  left: 22px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.headline {
+  top: 22px;
+  font-size: clamp(52px, 10cqw, 96px);
+  letter-spacing: -0.045em;
+
+  & em {
+    font-style: normal;
+    color: transparent;
+    -webkit-text-stroke: 2px #fff;
+  }
+}
+
+.footline {
+  top: 296px;
+  font-size: clamp(44px, 8.5cqw, 82px);
+  letter-spacing: -0.04em;
+  color: #0b1026;
+
+  & b {
+    color: #fff;
+  }
+}
+
+.cards {
+  position: absolute;
+  top: 142px;
+  left: 22px;
+  display: flex;
+  gap: 18px;
+}
+
+.card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 7px;
+  width: 190px;
+  height: 124px;
+  padding: 14px;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 25%);
+
+  & strong {
+    font-size: 19px;
+    line-height: 1;
+    letter-spacing: -0.02em;
+  }
+
+  & i {
+    display: block;
+    width: 70%;
+    height: 6px;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 70%);
+  }
+
+  & i + i {
+    width: 45%;
+    opacity: 0.7;
+  }
+}
+
+.piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  cursor: grab;
+  touch-action: none;
+
+  &:active {
+    cursor: grabbing;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 4px;
+    border-radius: 999px;
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  width: min(336px, 100cqw - 20px);
+  height: 70px;
+  padding: 0 8px;
+}
+
+.selected {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: calc((100% - 16px) / 4);
+  height: 54px;
+  border-radius: 27px;
+  background: rgb(255 255 255 / 22%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 25%);
+  transition: transform 220ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+
+.tab {
+  all: unset;
+  position: relative;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 100%;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: -10px;
+    border-radius: 27px;
+  }
+}
+
+.knob {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .selected {
+    transition: none;
+  }
+}
+```
+
+The content is a direct child of the root, so `Glass` can wrap anything and keep its layout. The scene above keeps its colours in both color schemes, so the demo sets the content colour by hand with `c="white"`.
+
+## Video tutorial
+
+[Add a glass toolbar to your page](https://www.youtube.com/watch?v=4FjcKc89rSU): Install Glass, wrap a toolbar in it, shape the bend with refraction and dispersion, tint it, make a glass button with the component prop and fix its light with specular, pass the page as scene so the glass bends in every engine, and build a magnifier with Glass.Lens and zoom.
+
+## Configurator
+
+`Demo.tsx`:
+
+```tsx
+import { useState } from 'react';
+import { Glass } from '@gfazioli/mantine-glass';
+import { Backdrop } from './Backdrop';
+
+function Demo() {
+  // The element behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <Backdrop ref={setScene}>
+      <Glass scene={scene} w={260} h={120} radius={32} />
+    </Backdrop>
+  );
+}
+```
+
+`Backdrop.tsx`:
+
+```tsx
+import React from 'react';
+
+interface BackdropProps {
+  children?: React.ReactNode;
+  /** The element to hand to Glass as its scene */
+  ref?: React.Ref<HTMLDivElement>;
+}
+
+/** Stripes and a line of type: something for the glass to bend. */
+export function Backdrop({ children, ref }: BackdropProps) {
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: 'relative',
+        display: 'grid',
+        placeItems: 'center',
+        minHeight: 260,
+        overflow: 'hidden',
+        borderRadius: 'var(--mantine-radius-md)',
+        background:
+          'repeating-linear-gradient(55deg, #4c1d95 0 24px, #845ef7 24px 48px, #15aabf 48px 72px)',
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'grid',
+          placeItems: 'center',
+          color: '#fff',
+          fontSize: 56,
+          fontWeight: 800,
+          letterSpacing: '-0.04em',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        Glass refracts
+      </div>
+      {children}
+    </div>
+  );
+}
+```
+
+- `bezel`: the width in px of the band that bends. Past it the glass is flat. It never takes more than a third of the short side, so a small button keeps a flat middle.
+- `refraction`: how far the bezel bends the page, from 0 (a flat pane) to 1. At the edge, the glass shows what is 2.2 bezels further in, and never past the centre.
+- `dispersion`: the colour fringe, from 0 to 1. Blue bends most, as in real glass. At 0 the filter runs one displacement pass instead of three.
+- `frost`: blur in px. The default, 2, keeps text on the glass readable over busy type; 0 gives a perfectly sharp middle.
+- `tint`: a theme colour or any CSS colour, laid over the glass at 30%. Without it the glass has a neutral veil of the color scheme.
+- `radius`, `bezel` and `frost` are responsive: pass an object of breakpoints, as with any Mantine style prop.
+
+## Browser support
+
+True refraction of the live page needs an SVG filter inside `backdrop-filter`, which only Chromium-based browsers paint today (Chrome, Edge, Brave, Arc, Dia, Opera). No other engine can bend what it has not been given, so `Glass` has two answers there. Hand it the element behind it as `scene` and it bends an inert copy of that element, kept in line with the real one: the same refraction, in Safari, Firefox and every browser on iOS. Without a scene, and on the server render and the first paint, it uses its frosted tier: a stronger veil over a stronger blur, with the same rim and light, and no edge drawn where nothing bends. `Glass.Lens` refracts in every engine too, because it bends a copy of the scene you pass.
+
+```tsx
+import { useState } from 'react';
+import { Glass } from '@gfazioli/mantine-glass';
+import { Box, Group, SimpleGrid, Text, Title } from '@mantine/core';
+
+const chips = ['#fa5252', '#fab005', '#40c057', '#228be6', '#be4bdb'];
+
+// A piece of page, 200 × 210: the same markup is the Lens's backdrop.
+function Page() {
+  return (
+    <Box w={200} h={210} p="sm" bg="var(--mantine-color-body)">
+      <Title order={4}>Bend light</Title>
+      <Text fz="xs" mt={4}>
+        A glass toolbar over an ordinary page: the letters fold at its edge.
+      </Text>
+      <Group gap={6} mt="xs" wrap="nowrap">
+        {chips.map((color) => (
+          <Box key={color} h={40} style={{ flex: 1, borderRadius: 8, background: color }} />
+        ))}
+      </Group>
+      <Text fz="xs" mt="xs">
+        Chromium bends the page; Safari and Firefox, a copy of it.
+      </Text>
+    </Box>
+  );
+}
+
+const toolbar = { w: 150, h: 48, pos: 'absolute', left: 25, top: 74 } as const;
+
+const labels = { scene: 'scene={element}', frosted: 'mode="frosted"', lens: '<Glass.Lens>' };
+
+function Tier({ tier }: { tier: keyof typeof labels }) {
+  // The element behind the glass: where the page cannot be bent, Glass bends a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div>
+      <Box
+        ref={setScene}
+        pos="relative"
+        w={200}
+        mx="auto"
+        style={{ overflow: 'hidden', borderRadius: 12 }}
+      >
+        <Page />
+        {tier === 'lens' && (
+          <Glass.Lens {...toolbar} backdrop={<Page />} offsetX={25} offsetY={74} />
+        )}
+        {tier === 'scene' && <Glass {...toolbar} scene={scene} />}
+        {tier === 'frosted' && <Glass {...toolbar} mode="frosted" />}
+      </Box>
+      <Text ta="center" fz="sm" mt="xs">
+        {labels[tier]}
+      </Text>
+    </div>
+  );
+}
+
+function Demo() {
+  return (
+    <SimpleGrid cols={{ base: 1, xs: 3 }} spacing="sm">
+      <Tier tier="scene" />
+      <Tier tier="frosted" />
+      <Tier tier="lens" />
+    </SimpleGrid>
+  );
+}
+```
+
+```tsx
+function Hero() {
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div ref={setScene} className={classes.hero}>
+      <img src="/hero.jpg" alt="" />
+      <Glass scene={scene}>Label</Glass>
+    </div>
+  );
+}
+```
+
+`scene` takes an element or a ref. The glass can sit inside it, beside other glasses: in the copy a `Glass` earlier in the document shows as it looks, with its tint, light and content but no copy of its own, as Chromium shows a glass under another; this one and those after it keep their place and show nothing, so the layout around them does not move. The copy is decorative, `inert` and `aria-hidden`, and follows the scene when the page scrolls, the glass is dragged or the scene changes. It costs a second copy of that part of the DOM, so keep the scene to what is behind the glass, not the whole page, and mind these limits:
+
+- the copy has no ids and a parent of its own, so a rule that reaches the scene through an id or its place (`>`, `:nth-child`) does not style it: style the scene by its own class;
+- a transform on the scene moves the copy with it, but a scale or a rotation does not carry over: put those inside the scene;
+- glasses are taken as painted in document order: a glass lifted with `z-index` above one that comes later in the document does not see it;
+- a field in the copy shows what the user types or picks, but belongs to no form;
+- a canvas is copied as it looks at that moment, a video as its poster, an iframe empty;
+- an animation in the scene runs out of step in the copy: over a backdrop that animates, use `mode="frosted"`;
+- a query for text that is in the scene (`getByText` in a browser test) finds the copy too; `data-testid` is dropped from it;
+- Chromium makes no copy and ignores `scene`.
+
+| Tier | Where | What it paints |
+| --- | --- | --- |
+| refract | Chromium, with mode auto | The page behind, through the refraction filter, a little frost and saturation |
+| scene | Safari, Firefox and every browser on iOS, with a scene and mode auto | An inert copy of the scene, kept in line with it, through the same filter, frost and saturation |
+| frosted | Safari, Firefox and every browser on iOS without a scene; the server render and the first paint; mode frosted | The page behind, blurred by frost plus 10px, under a thicker veil |
+| lens | Glass.Lens, every engine | A copy of the scene you pass, through the same filter |
+
+The tier in use is on the root as `data-glass-mode`. The glass is frosted for its first frames, until it has measured itself and built its map: the map depends on the element's size, so it cannot be rendered on the server.
+
+`mode="frosted"` forces the blur everywhere. Use it for a full-width panel, or over a backdrop that animates all the time: in the refract tier the filter runs again over the element on every frame the page behind it changes.
+
+## As a button, a link, a tab list
+
+`Glass` is polymorphic. With `component="button"` or `component="a"`, or `mod="interactive"` on another element, it gets hover, press and focus states, and a disabled look; with `component={Tabs.List}` it becomes the tab list itself.
+
+```tsx
+import { Glass } from '@gfazioli/mantine-glass';
+import { useState } from 'react';
+import { Box, Group, Tabs, Text } from '@mantine/core';
+
+const text =
+  'Glass takes any root through the component prop and keeps its layout: a button, a link, a tab list. Hover, press and tab through them: the states never use opacity, which would cut the glass off from what is behind it. '.repeat(3);
+
+function Demo() {
+  // The text behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLParagraphElement | null>(null);
+
+  return (
+    <Box pos="relative" p="lg">
+      <Text ref={setScene} fz="sm" c="dimmed" aria-hidden="true" pos="absolute" inset={0} p="md">
+        {text}
+      </Text>
+      <Group gap="md" pos="relative">
+        <Glass component="button" scene={scene} px="xl" py="sm" fw={700}>
+          Button
+        </Glass>
+        <Glass component="button" scene={scene} px="xl" py="sm" fw={700} tint="blue">
+          Tinted
+        </Glass>
+        <Glass component="button" scene={scene} px="xl" py="sm" fw={700} disabled>
+          Disabled
+        </Glass>
+        <Glass component="a" href="#polymorphic" scene={scene} px="xl" py="sm" fw={700} td="none">
+          Link
+        </Glass>
+      </Group>
+      <Tabs defaultValue="glass" variant="pills" radius="xl" mt="lg" pos="relative">
+        <Glass component={Tabs.List} scene={scene} p={6} w="fit-content">
+          <Tabs.Tab value="glass">Glass</Tabs.Tab>
+          <Tabs.Tab value="lens">Lens</Tabs.Tab>
+          <Tabs.Tab value="hook">Hook</Tabs.Tab>
+        </Glass>
+      </Tabs>
+    </Box>
+  );
+}
+```
+
+The states never use `opacity`: see the note on opacity below.
+
+## The light
+
+`specular` decides where the rim light comes from. The lit side of the rim and a soft glow inside it face the light.
+
+- `pointer`, the default: the pointer, anywhere in the window. When it leaves the window, the light eases back to the upper left. On a device that cannot hover, it behaves as `position`.
+- `position`: a lamp above the page, so the light turns as the element scrolls.
+- a number: a fixed angle in degrees, 0 pointing up, clockwise. To sweep the light with an element you move, compute the angle from its position.
+- `false`: no rim and no glow.
+
+```tsx
+import { useState } from 'react';
+import { Glass, type GlassSpecular } from '@gfazioli/mantine-glass';
+import { Group, Stack, Text } from '@mantine/core';
+
+const lights: [string, GlassSpecular][] = [
+  ['pointer', 'pointer'],
+  ['position', 'position'],
+  ['{40}', 40],
+  ['{false}', false],
+];
+
+function Demo() {
+  // The panel behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <Group ref={setScene} justify="center" gap="xl" p="xl" bg="dark.7" style={{ borderRadius: 12 }}>
+      {lights.map(([label, specular]) => (
+        <Stack key={label} align="center" gap="xs">
+          <Glass scene={scene} w={96} h={96} radius={48} specular={specular} />
+          <Text fz="xs" ff="monospace" c="gray.3">
+            specular={label}
+          </Text>
+        </Stack>
+      ))}
+    </Group>
+  );
+}
+```
+
+All the glasses on a page share one pointer listener and one scroll listener, which update the light at most once per frame and skip glasses that are off screen. Nothing runs between events.
+
+## Frost, tint and autoContrast
+
+Glass cannot know the colour behind it, so it keeps the text colour of the color scheme and adjusts the glass instead. `autoContrast` (by default `theme.autoContrast`) raises the neutral veil until that text keeps 4.5:1 over any backdrop. It has no effect with `tint`, and it cannot help a custom `c`: over art with fixed colours, set the content colour yourself.
+
+```tsx
+import { useState } from 'react';
+import { Glass } from '@gfazioli/mantine-glass';
+import { Box, Group, Stack, Text } from '@mantine/core';
+
+const text =
+  'Whatever sits on the glass has to read over whatever is behind it. Frost blurs the page, a tint colours the glass, and autoContrast raises the veil until the text keeps 4.5:1. '.repeat(4);
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Group gap="sm" wrap="nowrap" align="center">
+      <Text fz="xs" ff="monospace" w={100} style={{ flexShrink: 0 }}>
+        {label}
+      </Text>
+      {children}
+    </Group>
+  );
+}
+
+type WithScene<T> = { children: (scene: T | null) => React.ReactNode };
+
+// The page behind the glass: text, so frost and tint show what they do to it. Each glass gets it
+// as scene: Safari and Firefox bend a copy of it.
+function OverText({ children }: WithScene<HTMLParagraphElement>) {
+  const [scene, setScene] = useState<HTMLParagraphElement | null>(null);
+  return (
+    <Box pos="relative" style={{ flex: 1, overflow: 'hidden' }}>
+      <Text ref={setScene} fz="xs" lh={1.35} aria-hidden="true" pos="absolute" inset={0}>
+        {text}
+      </Text>
+      <Group gap="sm" pos="relative" py={6}>
+        {children(scene)}
+      </Group>
+    </Box>
+  );
+}
+
+// A flat colour behind the glass, its scene too.
+function OnColor({ bg, children }: { bg: string } & WithScene<HTMLDivElement>) {
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+  return (
+    <Box ref={setScene} bg={bg} p="sm">
+      {children(scene)}
+    </Box>
+  );
+}
+
+const button = { component: 'button', px: 'lg', py: 8, fw: 700 } as const;
+
+function Demo() {
+  return (
+    <Stack gap="md" p="md">
+      <Row label="frost">
+        <OverText>
+          {(scene) =>
+            [0, 2, 8, 16].map((frost) => (
+              <Glass key={frost} {...button} scene={scene} frost={frost}>
+                {frost}
+              </Glass>
+            ))
+          }
+        </OverText>
+      </Row>
+      <Row label="tint">
+        <OverText>
+          {(scene) =>
+            [undefined, 'blue', 'grape', 'dark'].map((tint) => (
+              <Glass key={tint ?? 'none'} {...button} scene={scene} tint={tint}>
+                {tint ?? 'none'}
+              </Glass>
+            ))
+          }
+        </OverText>
+      </Row>
+      <Row label="autoContrast">
+        <Group gap="sm">
+          {[false, true].map((autoContrast) => (
+            <Group key={String(autoContrast)} gap={0}>
+              {['#000', '#fff'].map((bg) => (
+                <OnColor key={bg} bg={bg}>
+                  {(scene) => (
+                    <Glass {...button} scene={scene} autoContrast={autoContrast}>
+                      {String(autoContrast)}
+                    </Glass>
+                  )}
+                </OnColor>
+              ))}
+            </Group>
+          ))}
+        </Group>
+      </Row>
+    </Stack>
+  );
+}
+```
+
+## Glass.Lens
+
+`Glass.Lens` takes the same props as `Glass`, except `mode`, and refracts a copy of the scene you pass as `backdrop` instead of the live page. Use it for a hero, an image magnifier, or any surface whose backdrop you own. Give the copy the scene's size, and tell the lens where it sits in the scene with `offsetX` and `offsetY`; `zoom` magnifies around the lens centre. The lens does not measure its own position, so over a fluid layout pass it in.
+
+```tsx
+import { useState } from 'react';
+import { Glass } from '@gfazioli/mantine-glass';
+import { Box } from '@mantine/core';
+
+const W = 640;
+const H = 360;
+const SIZE = 140;
+
+// The scene, drawn twice: once on the page, once as the lens's copy.
+function Scene() {
+  return (
+    <div
+      style={{
+        width: W,
+        height: H,
+        display: 'grid',
+        placeItems: 'center',
+        color: '#fff',
+        fontSize: 72,
+        fontWeight: 800,
+        letterSpacing: '-0.04em',
+        background:
+          'radial-gradient(40% 60% at 20% 30%, #ff6b9d, transparent 60%), radial-gradient(40% 60% at 80% 70%, #22d3ee, transparent 60%), repeating-linear-gradient(90deg, #ffffff22 0 2px, transparent 2px 32px), linear-gradient(135deg, #3b2bd6, #0b6bcb)',
+      }}
+    >
+      Glass.Lens
+    </div>
+  );
+}
+
+function Demo() {
+  const [at, setAt] = useState({ x: (W - SIZE) / 2, y: (H - SIZE) / 2 });
+
+  return (
+    <Box maw="100%" style={{ overflow: 'auto' }}>
+      <Box
+        pos="relative"
+        w={W}
+        h={H}
+        mx="auto"
+        style={{ borderRadius: 16, overflow: 'hidden', cursor: 'none', touchAction: 'none' }}
+        onPointerMove={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          setAt({
+            x: Math.min(W - SIZE, Math.max(0, event.clientX - rect.left - SIZE / 2)),
+            y: Math.min(H - SIZE, Math.max(0, event.clientY - rect.top - SIZE / 2)),
+          });
+        }}
+      >
+        <Scene />
+        <Glass.Lens
+          pos="absolute"
+          left={at.x}
+          top={at.y}
+          w={SIZE}
+          h={SIZE}
+          radius={SIZE / 2}
+          bezel={30}
+          zoom={1.6}
+          backdrop={<Scene />}
+          offsetX={at.x}
+          offsetY={at.y}
+        />
+      </Box>
+    </Box>
+  );
+}
+```
+
+The copy is decorative: pass an image, or markup without ids or controls.
+
+## The filter for your own elements
+
+`useGlassFilter()` builds the same filter for any element shaped as a rounded rectangle: the map follows its size and its top-left corner radius, drawn as a circle (a percentage radius on an element that is not square bends as a pill). Attach `ref` to the element, render `defs` once, and use `filter` in its `filter` (every engine) or its `backdrop-filter` (Chromium: `backdropSupported` tells). `filter` is undefined until the element has been measured, and when `flat` says there is nothing to bend (`refraction` 0, a zero bezel); give a fallback for those frames and for engines that cannot refract the page. The map follows the element's size, and is checked again after each render, so a class or a style that changes the radius is picked up on the next render; a CSS state alone, such as `:hover`, is not.
+
+`Demo.tsx`:
+
+```tsx
+import { useGlassFilter } from '@gfazioli/mantine-glass';
+import { Backdrop } from './Backdrop';
+
+function Demo() {
+  const { ref, filter, defs, backdropSupported } = useGlassFilter({ bezel: 28, refraction: 0.7 });
+  // Chromium refracts the page behind; other engines, and the first frame, get a blur.
+  const backdrop = backdropSupported && filter ? `${filter} blur(1px)` : 'blur(12px)';
+
+  return (
+    <Backdrop>
+      {defs}
+      <div
+        ref={ref}
+        style={{
+          width: 220,
+          height: 130,
+          borderRadius: 40,
+          border: '1px solid rgb(255 255 255 / 40%)',
+          backdropFilter: backdrop,
+          WebkitBackdropFilter: backdrop,
+        }}
+      />
+    </Backdrop>
+  );
+}
+```
+
+`Backdrop.tsx`:
+
+```tsx
+import React from 'react';
+
+interface BackdropProps {
+  children?: React.ReactNode;
+  /** The element to hand to Glass as its scene */
+  ref?: React.Ref<HTMLDivElement>;
+}
+
+/** Stripes and a line of type: something for the glass to bend. */
+export function Backdrop({ children, ref }: BackdropProps) {
+  return (
+    <div
+      ref={ref}
+      style={{
+        position: 'relative',
+        display: 'grid',
+        placeItems: 'center',
+        minHeight: 260,
+        overflow: 'hidden',
+        borderRadius: 'var(--mantine-radius-md)',
+        background:
+          'repeating-linear-gradient(55deg, #4c1d95 0 24px, #845ef7 24px 48px, #15aabf 48px 72px)',
+      }}
+    >
+      <div
+        aria-hidden="true"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          display: 'grid',
+          placeItems: 'center',
+          color: '#fff',
+          fontSize: 56,
+          fontWeight: 800,
+          letterSpacing: '-0.04em',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        Glass refracts
+      </div>
+      {children}
+    </div>
+  );
+}
+```
+
+## Opacity and other things that flatten the glass
+
+In Chromium, an ancestor with `opacity` below 1, a `filter`, a `mask`, a `mix-blend-mode` or its own `backdrop-filter` cuts the glass off from the page behind it: the glass shows nothing bent and nothing blurred. Inside a Mantine `Transition` that fades (a Popover, a Menu, a Modal), the glass stays flat until the fade ends. A `transform` on an ancestor is fine.
+
+## Accessibility
+
+`Glass` adds no tab stop and no keyboard handling of its own: a button stays a button. The optical layers are `aria-hidden` and `inert`. The focus ring is Mantine's, with a halo under it so it reads on a busy backdrop. With `forced-colors: active` the optical layers are hidden and the root gets a plain outline.
+
+## Reduced motion
+
+When the system asks for reduced motion, the light stays at rest (or at the angle you pass), no listener is attached, and the hover, press and return-to-rest transitions switch without animating.
+
+## Styles API
+
+```tsx
+import { useState } from 'react';
+import { Glass } from '@gfazioli/mantine-glass';
+
+function Demo() {
+  // The element behind the glass: Safari and Firefox bend a copy of it.
+  const [scene, setScene] = useState<HTMLDivElement | null>(null);
+
+  return (
+    <div ref={setScene}>
+      <Glass scene={scene} w={240} h={110} p="md" fw={700}>
+        Glass
+      </Glass>
+    </div>
+  );
+}
+```
+
+## Props
+
+### Glass props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `autoContrast` | `boolean` | `theme.autoContrast` | Raises the neutral veil so the color scheme's text keeps 4.5:1 over any backdrop; no effect with `tint`. |
+| `bezel` | `StyleProp<number>` | `22` | Width in px of the band, from the edge inward, where the surface bends; at most a third of the short side, responsive. |
+| `children` | `React.ReactNode` | - | Content displayed on the glass, as direct children of the root |
+| `dispersion` | `number` | `0.15` | Colour fringe in the bezel, from 0 (none, and a single displacement pass) to 1. |
+| `frost` | `StyleProp<number>` | `2` | Blur of what is behind, in px, responsive; the frosted tier adds 10 px. |
+| `mode` | `"auto" \| "refract" \| "frosted"` | `auto` | `auto` refracts where the engine can (Chromium) and frosts elsewhere; `frosted` always frosts, for large panes or a backdrop that animates; `refract` skips detection, for tests. |
+| `radius` | `MantineRadius \| number` | `xl` | Corner radius: a theme key or any CSS length, responsive. |
+| `refraction` | `number` | `0.6` | How far the bezel bends what is behind it, from 0 (flat) to 1. |
+| `scene` | `GlassScene` | - | The element behind the glass, or a ref to it. Where the engine cannot refract the live page (Safari, Firefox, every browser on iOS), `Glass` refracts an inert copy of it, kept in place, instead of frosting. Chromium does not need it |
+| `specular` | `GlassSpecular` | `pointer` | Where the rim light comes from: `pointer`, `position` (a lamp above the page, so the light turns as the element scrolls), a fixed angle in degrees (0 is up, clockwise), or `false` for no light. |
+| `tint` | `MantineColor` | - | Colour laid over the glass at 30% (42% in the frosted tier); without it, a neutral veil of the color scheme. It does not change the text colour |
+
+### GlassLens props
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `autoContrast` | `boolean` | `theme.autoContrast` | Raises the neutral veil so the color scheme's text keeps 4.5:1 over any backdrop; no effect with `tint`. |
+| `backdrop` | `React.ReactNode` | required | A decorative copy of the scene behind the lens, at the scene's size: an image, or markup without ids or controls |
+| `bezel` | `StyleProp<number>` | `22` | Width in px of the band, from the edge inward, where the surface bends; at most a third of the short side, responsive. |
+| `children` | `React.ReactNode` | - | Content displayed on the glass, as direct children of the root |
+| `dispersion` | `number` | `0.15` | Colour fringe in the bezel, from 0 (none, and a single displacement pass) to 1. |
+| `frost` | `StyleProp<number>` | `2` | Blur of what is behind, in px, responsive; the frosted tier adds 10 px. |
+| `offsetX` | `number` | `0` | Where the lens sits in the scene, horizontally, in px. |
+| `offsetY` | `number` | `0` | Where the lens sits in the scene, vertically, in px. |
+| `radius` | `MantineRadius \| number` | `xl` | Corner radius: a theme key or any CSS length, responsive. |
+| `refraction` | `number` | `0.6` | How far the bezel bends what is behind it, from 0 (flat) to 1. |
+| `specular` | `GlassSpecular` | `pointer` | Where the rim light comes from: `pointer`, `position` (a lamp above the page, so the light turns as the element scrolls), a fixed angle in degrees (0 is up, clockwise), or `false` for no light. |
+| `tint` | `MantineColor` | - | Colour laid over the glass at 30% (42% in the frosted tier); without it, a neutral veil of the color scheme. It does not change the text colour |
+| `zoom` | `number` | `1` | Magnification around the lens centre: 1 is life size, 2 a 2× magnifier. |
+
+## Styles API reference
+
+### Glass Styles API reference
+
+**Glass selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-Glass-root` | The polymorphic element: radius, shadow and content colour; children are its direct children |
+| surface | `.mantine-Glass-surface` | The optical layers behind the content, aria-hidden and inert |
+| refraction | `.mantine-Glass-refraction` | Carries the backdrop filter (Glass) or the filter on the copy (Glass.Lens, Glass with a scene) |
+| backdrop | `.mantine-Glass-backdrop` | Holds the copy of the scene: magnified around the lens centre (Glass.Lens), or kept in line with the scene (Glass with a scene, outside Chromium) |
+| tint | `.mantine-Glass-tint` | The veil or tint, the sheen, the hairline and the glow that faces the light |
+| rim | `.mantine-Glass-rim` | The ring of light; not rendered when specular is false |
+
+**Glass CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--glass-radius` | Corner radius, from the radius prop |
+| root | `--glass-bezel` | Width of the bending band in px, from the bezel prop |
+| root | `--glass-frost` | Blur in px, from the frost prop; the frosted tier adds 10px |
+| root | `--glass-tint` | Tint colour, from the tint prop |
+| root | `--glass-tint-opacity` | How much of the tint covers the glass: 0.3, 0.42 in the frosted tier |
+| root | `--glass-angle` | Direction of the light, 0deg is up; set by the light or a number specular |
+| root | `--glass-rim-size` | Thickness of the ring of light: 1.5px |
+| root | `--glass-shadow` | Drop shadow, one value per color scheme |
+| root | `--glass-color` | Content colour: the color scheme text colour |
+
+**Glass data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-glass-mode` | The tier in use: refraction (Chromium), a bent copy of the scene (elsewhere, with scene), the frosted fallback, or Glass.Lens | refract \| scene \| frosted \| lens |
+| root | `data-specular` | Where the light comes from; absent when specular is false | pointer \| position \| fixed |
+| root | `data-tinted` | The tint prop is set | - |
+| root | `data-auto-contrast` | autoContrast raises the veil (no tint) | - |
+| surface | `data-specular-rest` | The light is easing back to rest | - |
+
+### GlassLens Styles API reference
+
+**GlassLens selectors**
+
+| Selector | Static selector | Description |
+| --- | --- | --- |
+| root | `.mantine-GlassLens-root` | The polymorphic element: radius, shadow and content colour; children are its direct children |
+| surface | `.mantine-GlassLens-surface` | The optical layers behind the content, aria-hidden and inert |
+| refraction | `.mantine-GlassLens-refraction` | Carries the backdrop filter (Glass) or the filter on the copy (Glass.Lens, Glass with a scene) |
+| backdrop | `.mantine-GlassLens-backdrop` | Holds the copy of the scene: magnified around the lens centre (Glass.Lens), or kept in line with the scene (Glass with a scene, outside Chromium) |
+| tint | `.mantine-GlassLens-tint` | The veil or tint, the sheen, the hairline and the glow that faces the light |
+| rim | `.mantine-GlassLens-rim` | The ring of light; not rendered when specular is false |
+
+**GlassLens CSS variables**
+
+| Selector | Variable | Description |
+| --- | --- | --- |
+| root | `--glass-radius` | Corner radius, from the radius prop |
+| root | `--glass-bezel` | Width of the bending band in px, from the bezel prop |
+| root | `--glass-frost` | Blur in px, from the frost prop; the frosted tier adds 10px |
+| root | `--glass-tint` | Tint colour, from the tint prop |
+| root | `--glass-tint-opacity` | How much of the tint covers the glass: 0.3, 0.42 in the frosted tier |
+| root | `--glass-angle` | Direction of the light, 0deg is up; set by the light or a number specular |
+| root | `--glass-rim-size` | Thickness of the ring of light: 1.5px |
+| root | `--glass-shadow` | Drop shadow, one value per color scheme |
+| root | `--glass-color` | Content colour: the color scheme text colour |
+
+**GlassLens data attributes**
+
+| Selector | Attribute | Condition | Value |
+| --- | --- | --- | --- |
+| root | `data-glass-mode` | The tier in use: refraction (Chromium), a bent copy of the scene (elsewhere, with scene), the frosted fallback, or Glass.Lens | refract \| scene \| frosted \| lens |
+| root | `data-specular` | Where the light comes from; absent when specular is false | pointer \| position \| fixed |
+| root | `data-tinted` | The tint prop is set | - |
+| root | `data-auto-contrast` | autoContrast raises the veil (no tint) | - |
+| surface | `data-specular-rest` | The light is easing back to rest | - |
